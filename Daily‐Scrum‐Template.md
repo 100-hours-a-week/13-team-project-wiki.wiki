@@ -1,0 +1,1 @@
+Initial Daily-Scrum-Template
