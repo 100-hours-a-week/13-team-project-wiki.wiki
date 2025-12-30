@@ -24,9 +24,3 @@
 
 - [👀 Sprint Review](Review‐Template)
 - [💭 Retrospective](Retrospective‐Template)
-
----
-
-<p align="center">
-  <b>Team 용용 죽겠지!</b>
-</p>
