@@ -1,4 +1,6 @@
-<h1>🏠 <a href="Home">Home</a></h1>
+<h1>🏠 Home</h1>
+
+- [🏠 Home](Home)
 
 <h2>💻 Development</h2>
 
