@@ -9,8 +9,8 @@
 
 <h2>🎯 Planning</h2>
 
-- [🔭 Vision](Vision‐Template)
-- [🗺️ Roadmap](Roadmap‐Template)
+- [🔭 Vision](Vision)
+- [🗺️ Roadmap](Roadmap)
 - [📦 Product Backlog](Product‐Backlog‐Template)
 - [🚀 Release Planning](Release‐Planning‐Template)
 
