@@ -2,11 +2,16 @@
 
 - <h3>🏠 <a href="Home">Home</a></h3>
 
+<h2>🤖 AI</h2>
+
+- <h3>🤖 <a href="AI-Wiki">AI Wiki</a></h3>
+
+
 <h2>☁️ Cloud</h2>
 
 - <h3>☁️ <a href="Cloud-Wiki">Cloud Wiki</a></h3>
 
-<h2>💻 Development</h2>
+<h2>💻 FullStack</h2>
 
 - <h3>🔧 <a href="Backend-Wiki">Backend Wiki</a></h3>
 - <h3>🎨 <a href="Frontend-Wiki">Frontend Wiki</a></h3>
