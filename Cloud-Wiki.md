@@ -10,7 +10,7 @@
 
 #### 1. 수작업 배포 아키텍처 다이어그램
 
-![step1 시스템 구성도](https://raw.githubusercontent.com/100-hours-a-week/13-team-project-cloud/main/.github/cloud/images/step1_architecture.png)
+![step1 시스템 구성도](https://raw.githubusercontent.com/wiki/100-hours-a-week/13-team-project-wiki/.github/cloud/images/step1_architecture.png)
 
 ---
 
@@ -407,11 +407,11 @@ graph TD
 
 | 문서                                                                                       | 설명                                                                                 |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| [인프라 의사결정 상세](https://github.com/100-hours-a-week/13-team-project-cloud/blob/main/.github/cloud/docs/step1/reference-infrastructure-decisions.md)   | 온프레미스 제외 이유, AWS vs PaaS, GPU 인프라, EC2 아키텍처 대안, 인스턴스/비용 분석 |
-| [배포 상세 절차](https://github.com/100-hours-a-week/13-team-project-cloud/blob/main/.github/cloud/docs/step1/reference-deployment-details.md)               | 배포 개요, 준비사항 체크리스트, 롤백 절차, GPU 서버 배포, Nginx 설정                 |
-| [문제 시나리오 및 개선 계획](https://github.com/100-hours-a-week/13-team-project-cloud/blob/main/.github/cloud/docs/step1/reference-improvement-plan.md)     | 구체적 문제 시나리오, 임계점, 단계별 개선 로드맵                                     |
-| [RunPod 배포 방식 상세](https://github.com/100-hours-a-week/13-team-project-cloud/blob/main/.github/cloud/docs/step1/reference-runpod-deployment-methods.md) | GPU Serverless 배포 방법, Endpoint 관리                                              |
-| [벡터 DB 비교](https://github.com/100-hours-a-week/13-team-project-cloud/blob/main/.github/cloud/docs/step1/reference-vector-db-comparison.md)               | pgvector vs 전용 벡터 DB 비교 분석                                                   |
+| [인프라 의사결정 상세](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/.github-cloud-docs-step1/reference-infrastructure-decisions)   | 온프레미스 제외 이유, AWS vs PaaS, GPU 인프라, EC2 아키텍처 대안, 인스턴스/비용 분석 |
+| [배포 상세 절차](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/.github-cloud-docs-step1/reference-deployment-details)               | 배포 개요, 준비사항 체크리스트, 롤백 절차, GPU 서버 배포, Nginx 설정                 |
+| [문제 시나리오 및 개선 계획](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/.github-cloud-docs-step1/reference-improvement-plan)     | 구체적 문제 시나리오, 임계점, 단계별 개선 로드맵                                     |
+| [RunPod 배포 방식 상세](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/.github-cloud-docs-step1/reference-runpod-deployment-methods) | GPU Serverless 배포 방법, Endpoint 관리                                              |
+| [벡터 DB 비교](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/.github-cloud-docs-step1/reference-vector-db-comparison)               | pgvector vs 전용 벡터 DB 비교 분석                                                   |
 
 ---
 
