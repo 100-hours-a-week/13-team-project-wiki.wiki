@@ -21,8 +21,8 @@
 
 - <h3>🔭 <a href="Vision">Vision</a></h3>
 - <h3>🗺️ <a href="Roadmap">Roadmap</a></h3>
-- <h3>📦 <a href="Product‐Backlog‐Template">Product Backlog</a></h3>
-- <h3>🚀 <a href="Release‐Planning‐Template">Release Planning</a></h3>
+- <h3>📦 <a href="Product‐Backlog">Product Backlog</a></h3>
+- <h3>🚀 <a href="Release‐Planning">Release Planning</a></h3>
 
 <h2>🏃 Sprint</h2>
 
