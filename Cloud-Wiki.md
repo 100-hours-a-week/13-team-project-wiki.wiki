@@ -42,27 +42,27 @@
 
 **배포 전**
 
-- [ ] 배포할 Git 브랜치/커밋 해시 확인
-- [ ] Backend 로컬 빌드 성공 (`./gradlew clean build -x test`)
-- [ ] Frontend 로컬 빌드 성공 (`npm install && npm run build`)
-- [ ] DB 스키마 변경 여부 확인 (변경 시 마이그레이션 SQL 준비)
-- [ ] 서비스 공지 작성 완료
+- 배포할 Git 브랜치/커밋 해시 확인
+- Backend 로컬 빌드 성공 (`./gradlew clean build -x test`)
+- Frontend 로컬 빌드 성공 (`npm install && npm run build`)
+- DB 스키마 변경 여부 확인 (변경 시 마이그레이션 SQL 준비)
+- 서비스 공지 작성 완료
 
 **배포 중**
 
-- [ ] 데이터베이스 백업 완료
-- [ ] 기존 파일 백업 완료 (`app.jar.bak`, `.next.bak`)
-- [ ] Backend/Frontend 서비스 중단 확인
-- [ ] 파일 전송 완료
-- [ ] DB 스키마 변경 적용 (해당 시)
-- [ ] Backend/Frontend 서비스 시작 확인
+- 데이터베이스 백업 완료
+- 기존 파일 백업 완료 (`app.jar.bak`, `.next.bak`)
+- Backend/Frontend 서비스 중단 확인
+- 파일 전송 완료
+- DB 스키마 변경 적용 (해당 시)
+- Backend/Frontend 서비스 시작 확인
 
 **배포 후**
 
-- [ ] Health Check 통과 (Backend: 200 OK, Frontend: 200 OK)
-- [ ] 주요 기능 동작 확인 (로그인, 메인 페이지)
-- [ ] 에러 로그 없음 확인
-- [ ] 서비스 정상화 공지 완료
+- Health Check 통과 (Backend: 200 OK, Frontend: 200 OK)
+- 주요 기능 동작 확인 (로그인, 메인 페이지)
+- 에러 로그 없음 확인
+- 서비스 정상화 공지 완료
 
 ##### 2.3 배포 스크립트
 
@@ -106,28 +106,27 @@ set -e
 
 echo "===== 배포 시작: $(date) ====="
 
-# 1. 서비스 중단
-echo "[1/4] 서비스 중단 중..."
-sudo systemctl stop spring-boot || true
-pm2 stop nextjs || true
-echo "✓ 서비스 중단 완료 - 다운타임 시작"
-
-# 2. 파일 확인
-echo "[2/4] 배포 파일 확인 중..."
+# 1. 파일 확인
+echo "[1/4] 배포 파일 확인 중..."
 [ ! -f /app/backend/app.jar ] && echo "✗ Backend jar 없음!" && exit 1
 [ ! -d /app/frontend/.next ] && echo "✗ Frontend .next 없음!" && exit 1
 echo "✓ 배포 파일 확인 완료"
 
-# 3. 서비스 시작
-echo "[3/4] 서비스 시작 중..."
-sudo systemctl start spring-boot
-sleep 10
-pm2 start nextjs
+# 2. Backend 재시작 (systemd)
+echo "[2/4] Backend 재시작 중..."
+sudo systemctl restart spring-boot
+echo "✓ Backend 재시작 완료 - 다운타임 시작"
+
+# 3. Frontend 재시작 (pm2)
+echo "[3/4] Frontend 재시작 중..."
+pm2 restart nextjs
 sleep 5
-echo "✓ 서비스 시작 완료 - 다운타임 종료"
+echo "✓ Frontend 재시작 완료 - 다운타임 종료"
 
 # 4. Health Check
 echo "[4/4] Health Check 중..."
+sleep 10  # 애플리케이션 초기화 대기
+
 BE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/health || echo "000")
 FE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000 || echo "000")
 
@@ -160,15 +159,19 @@ echo "✓ 복원 완료"
 
 # 3. 서비스 재시작
 echo "[3/4] 서비스 재시작 중..."
-sudo systemctl start spring-boot
-sleep 10
-pm2 start nextjs
+sudo systemctl restart spring-boot
+pm2 restart nextjs
 sleep 5
 
 # 4. Health Check
 echo "[4/4] Health Check 중..."
-curl -s http://localhost:8080/health && echo " - Backend OK"
-curl -s http://localhost:3000 > /dev/null && echo "Frontend OK"
+sleep 10  # 애플리케이션 초기화 대기
+
+BE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/health || echo "000")
+FE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000 || echo "000")
+
+[ "$BE_STATUS" == "200" ] && echo "✓ Backend OK" || echo "✗ Backend 실패 ($BE_STATUS)"
+[ "$FE_STATUS" == "200" ] && echo "✓ Frontend OK" || echo "✗ Frontend 실패 ($FE_STATUS)"
 
 echo "===== 롤백 완료: $(date) ====="
 ```
@@ -222,6 +225,11 @@ echo "===== 전송 완료! ====="
 echo "서버에서 deploy.sh를 실행하세요."
 ```
 
+**사전 설정 필요**
+
+> 배포 스크립트 실행 전, 서버에 systemd 서비스와 pm2 설정이 완료되어 있어야 합니다.
+> 상세 설정 방법은 [배포 상세 절차 - E. 프로세스 관리 설정](./.github/cloud/docs/step1/reference-deployment-details.md#e-프로세스-관리-설정)을 참고하세요.
+
 **스크립트 사용법**
 
 ```bash
@@ -256,18 +264,18 @@ ssh user@server './rollback.sh'
 - 배포는 자동화 파이프라인 없이 직접 접속 후 수작업으로 일괄 반영
 - 무중단 배포를 보장하지 않으며, 배포 시 일시적 서비스 중단을 허용
 
-**서비스 현황 (MVP 초기 단계 가정):**
+**서비스 현황 (초기 단계 가정):**
 | 항목 | 가정치 | 비고 |
 |------|--------|------|
-| DAU | ~30명 | MVP 출시 직후 예상 |
-| 동시접속 | 3~5명 | 피크 시간 기준 |
-| 일평균 트래픽 | ~500 requests/day | 저트래픽 구간 |
+| DAU | ~60명 | 출시 직후 예상 |
+| 동시접속 | 3~6명 | 피크 시간 기준 |
+| 일평균 트래픽 | ~600 requests/day | 저트래픽 구간 |
 | 배포 빈도 | 주 1회 이하 | 주요 기능 안정화 후 |
-| 개발 팀 규모 | 5명 내외 | 인프라 엔지니어 포함 |
+| 개발 팀 규모 | 6명 | 풀스택 2 + 클라우드 2 + AI 2 |
 
 **선택 이유:**
 
-1. **MVP 우선 출시 전략**
+1. **우선 출시 전략**
 
    - CI/CD 파이프라인 구축보다 서비스 출시가 우선
    - 인프라 자동화는 초기 안정화 후 순차적으로 전환 예정
@@ -275,7 +283,7 @@ ssh user@server './rollback.sh'
 2. **초기 단계의 비용 효율성**
 
    - CI/CD 파이프라인 구축에 필요한 시간과 인력을 서비스 배포에 집중
-   - EC2 1대 + GPU Serverless로 비용 최소화
+   - EC2 1대로 비용 최소화, GPU는 RunPod Active로 임시 운영 (추후 전환 예정)
 
 3. **배포 빈도가 낮음**
 
@@ -301,9 +309,9 @@ ssh user@server './rollback.sh'
 | -------------------- | --------- | ---------------------------------------- |
 | **배포 소요 시간**   | 약 38분   | 담당자의 수작업 의존으로 시간 변동 폭 큼 |
 | **서비스 중단 시간** | 약 8분    | 사용자 경험 저하, 트래픽 손실            |
-| **배포 실패율**      | 측정 중   | 수작업으로 인한 Human Error 가능성       |
+| **배포 실패율**      | 편차 큼   | 수작업으로 인한 Human Error 가능성       |
 | **롤백 소요 시간**   | 약 11분   | 장애 지속 시간 증가 위험                 |
-| **배포 가능 인원**   | 1~2명     | 담당자 부재 시 배포 불가 (단일 장애점)   |
+| **배포 가능 인원**   | 2명       | 담당자 부재 시 배포 불가 (단일 장애점)   |
 
 ##### 3.2.2 관점별 한계 분석
 
@@ -333,13 +341,14 @@ ssh user@server './rollback.sh'
 | CPU/메모리/디스크/IO 경쟁 | DB(디스크+벡터 검색) + Spring(CPU) + Front 빌드가 한 머신에서 경쟁 |
 | 벡터 검색 성능 | pgvector HNSW 인덱스 메모리 사용량 증가 시 일반 쿼리와 경쟁 |
 | 간헐적 지연 | 가끔 5~10초 같은 디버깅 어려운 증상 증가 |
-| 커넥션/파일 디스크립터 한계 | WebSocket/동시 접속 증가 시 OS 튜닝 없이는 한계 |
+
+<!-- | 커넥션/파일 디스크립터 한계 | WebSocket/동시 접속 증가 시 OS 튜닝 없이는 한계 | -->
 
 **4) 확장성 관점**
 | 문제 | 설명 |
 |------|------|
-| 수평 확장 불가 | DB가 로컬이면 API 인스턴스 증설 불가 (데이터가 묶임) |
-| 무중단 배포 불가 | 인스턴스가 하나면 배포 시 서비스 전체 영향 |
+| 수평 확장 시 구조 변경 필요 | DB가 로컬이면 확장 전 분리 필요 (그대로 확장 시 비효율적 구조) |
+| 무중단 배포 시 리소스 부담 | 단일 인스턴스에서 Blue-Green 시 2배 리소스 필요 (현재 스펙에서 부담) |
 
 > 트래픽이 조금 늘 때는 버티지만, **확장은 구조 변경을 요구**
 
@@ -365,12 +374,12 @@ ssh user@server './rollback.sh'
 | 장애/공격 시 비용 폭발 | 퍼블릭 노출 + AI 추론 엔드포인트 = 요청 폭탄 → 비용 폭발 |
 | 스케일업 단가 상승 | 어느 순간 큰 인스턴스로 점프 필요 |
 
-**8) 컴플라이언스/신뢰 관점**
+<!-- **8) 컴플라이언스/신뢰 관점**
 
 - 사용자 데이터/결제/정산이 들어가면 퍼블릭 DB는 설명이 어려움
 - 보안 감사/평가에서 감점 포인트
 
-> 기술이 문제가 아니라 **신뢰 문제**
+> 기술이 문제가 아니라 **신뢰 문제** -->
 
 ---
 
@@ -394,7 +403,7 @@ graph TD
 | 배포 소요 시간   | 약 38분            | 10분 이내             |
 | 서비스 중단 시간 | 약 8분             | 0분 (무중단 배포)     |
 | 인적 오류 가능성 | 높음               | 낮음                  |
-| 담당자 의존도    | 높음 (1~2명)       | 낮음 (자동화)         |
+| 담당자 의존도    | 높음 (2명)         | 낮음 (자동화)         |
 | 초기 구축 비용   | 없음               | 구축 시간 필요        |
 | 유지보수 비용    | 높음 (반복 작업)   | 낮음                  |
 | 롤백 속도        | 약 11분            | 배포 전략에 따라 단축 |
@@ -405,17 +414,18 @@ graph TD
 
 본문에서 다루지 않은 상세 내용과 의사결정 배경은 아래 문서에서 확인할 수 있습니다.
 
-| 문서                                                                                       | 설명                                                                                 |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| [인프라 의사결정 상세](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-infrastructure-decisions)   | 온프레미스 제외 이유, AWS vs PaaS, GPU 인프라, EC2 아키텍처 대안, 인스턴스/비용 분석 |
-| [배포 상세 절차](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-deployment-details)               | 배포 개요, 준비사항 체크리스트, 롤백 절차, GPU 서버 배포, Nginx 설정                 |
-| [문제 시나리오 및 개선 계획](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-improvement-plan)     | 구체적 문제 시나리오, 임계점, 단계별 개선 로드맵                                     |
-| [RunPod 배포 방식 상세](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-runpod-deployment-methods) | GPU Serverless 배포 방법, Endpoint 관리                                              |
-| [벡터 DB 비교](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-vector-db-comparison)               | pgvector vs 전용 벡터 DB 비교 분석                                                   |
+| 문서                                                                                     | 설명                                                                                 |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [인프라 의사결정 상세](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-infrastructure-decisions) | 온프레미스 제외 이유, AWS vs PaaS, GPU 인프라, EC2 아키텍처 대안, 인스턴스/비용 분석 |
+
+<!-- | [배포 상세 절차](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-deployment-details)               | 배포 개요, 준비사항 체크리스트, 롤백 절차, **프로세스 관리 설정 (systemd/pm2)**, GPU 서버 배포 |
+| [문제 시나리오 및 개선 계획](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-improvement-plan)     | 구체적 문제 시나리오, 임계점, 단계별 개선 로드맵                                               |
+| [RunPod 배포 방식 상세](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-runpod-deployment-methods) | GPU Serverless 배포 방법, VLM 비용 비교, 손익분기점 분석                                       |
+| [벡터 DB 비교](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-vector-db-comparison)               | pgvector vs 전용 벡터 DB 비교 분석                                                             | -->
 
 ---
 
-### 2단계: CI 파이프라인 정착
+<!-- ### 2단계: CI 파이프라인 정착
 
 **Why (서비스 기준)**
 
@@ -473,4 +483,4 @@ CI 산출물 → 스테이징 자동 배포 → 승인 → 프로덕션 전환 �
 **완료 조건**
 
 - [작성 가이드] 스테이징 자동 배포가 안정적으로 동작하고, 프로덕션 승인 배포가 재현 가능함
-- [예시] "스테이징 자동 배포 1회 이상 성공 + 프로덕션 전환/롤백 시나리오 검증"
+- [예시] "스테이징 자동 배포 1회 이상 성공 + 프로덕션 전환/롤백 시나리오 검증" -->
