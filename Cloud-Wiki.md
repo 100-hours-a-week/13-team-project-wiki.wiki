@@ -414,9 +414,11 @@ graph TD
 
 본문에서 다루지 않은 상세 내용과 의사결정 배경은 아래 문서에서 확인할 수 있습니다.
 
-| 문서                                                                                     | 설명                                                                                 |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [인프라 의사결정 상세](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-infrastructure-decisions) | 온프레미스 제외 이유, AWS vs PaaS, GPU 인프라, EC2 아키텍처 대안, 인스턴스/비용 분석 |
+| 문서                                                                                                     | 설명                                                                                 |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [인프라 의사결정 상세](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-decision) | 온프레미스 제외 이유, AWS vs PaaS, GPU 인프라, EC2 아키텍처 대안, 인스턴스/비용 분석 |
+
+<!-- | [인프라 의사결정 상세](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-infrastructure-decisions) | 온프레미스 제외 이유, AWS vs PaaS, GPU 인프라, EC2 아키텍처 대안, 인스턴스/비용 분석 | -->
 
 <!-- | [배포 상세 절차](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-deployment-details)               | 배포 개요, 준비사항 체크리스트, 롤백 절차, **프로세스 관리 설정 (systemd/pm2)**, GPU 서버 배포 |
 | [문제 시나리오 및 개선 계획](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/reference-improvement-plan)     | 구체적 문제 시나리오, 임계점, 단계별 개선 로드맵                                               |
