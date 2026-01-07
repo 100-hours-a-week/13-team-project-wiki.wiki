@@ -310,7 +310,7 @@ HTTP | code | 의미
 <br><br>
 
 ## 엔드포인트 목록 & 기능 설명
-#### 1. `POST /internal/v3/chat:generate`
+#### 1. `POST /api/v3/chat:generate`
 백엔드가 사용자 질문을 보내면
 AI 서버가
 - VectorDB retrieve (필요시 hybrid/rerank)
@@ -320,7 +320,7 @@ AI 서버가
 
 ## 입출력 형식 명세서
 
-#### 2.1 `POST /internal/v3/chat:generate`
+#### 2.1 `POST /api/v3/chat:generate`
 
 **(1) Request JSON Schema**
 
