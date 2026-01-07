@@ -5,7 +5,7 @@
 <h2>🤖 AI</h2>
 
 - <h3>🤖 <a href="AI-Wiki">AI Wiki</a></h3>
-- <a href="API">API</a>
+- <a href="API">API 설계</a>
 
 
 <h2>☁️ Cloud</h2>
