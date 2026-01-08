@@ -50,7 +50,7 @@
 
 | 분류 | 기술 |
 |------|------|
-| AI | Ex)  |
+| AI | Ex) Fastapi, vLLM |
 | Frontend | Ex) React, TypeScript |
 | Backend | Ex) Spring Boot |
 | DevOps | Ex) GitHub Actions, Docker, Nginx, AWS |
