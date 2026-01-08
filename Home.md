@@ -39,8 +39,8 @@
 | min.kim | 인공지능 |  |
 | ellim.lee | 클라우드 |  |
 | felix.son | 클라우드 |  |
-| lucas.kim | 풀스택 |  |
-| hazel.lee | 풀스택 |  |
+| lucas.kim | BE |  |
+| hazel.lee | BE |  |
 
 
 
