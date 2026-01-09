@@ -494,12 +494,12 @@ HTTP | error.code | 의미 | 발생 조건(예시) | 백엔드 대응
 <h2>API가 하는 일 1문장 정의</h2>
 <p>사용자가 올린 영수증 이미지를 OCR 처리해 메뉴/수량/금액/총액을 추출한 결과를 JSON으로 돌려준다.</p>
 <h2>Endpoint</h2>
-<h3>1) <code>POST /api/v1/receipts/ocr</code></h3>
+<h3>1) <code>POST /api/v2/receipts/ocr</code></h3>
 <ul>
 <li>영수증 이미지 업로드 → OCR 실행 → 항목/총액 추출 → JSON 반환</li>
 <li>호출자: Backend (권장), 필요 시 클라이언트 직접 호출도 가능(보안/비용 고려)</li>
 </ul>
-<h3>2) <code>GET /internal/v1/health</code></h3>
+<h3>2) <code>GET /internal/v2/health</code></h3>
 <ul>
 <li>OCR 서버 생존 여부 + 핵심 의존성(모델/OCR 엔진 등) 최소 체크</li>
 <li>호출자: Backend / 인프라 모니터링</li>
@@ -523,7 +523,7 @@ HTTP | error.code | 의미 | 발생 조건(예시) | 백엔드 대응
 <li>또는 mTLS</li>
 </ul>
 <h2>입출력 형식 명세서</h2>
-<h2><code>POST /api/v1/receipts/ocr</code></h2>
+<h2><code>POST /api/v2/receipts/ocr</code></h2>
 <h3>(1) Request</h3>
 <p><strong>Content-Type</strong>: <code>multipart/form-data</code></p>
 <h3>필수 필드</h3>
@@ -542,7 +542,7 @@ HTTP | error.code | 의미 | 발생 조건(예시) | 백엔드 대응
 <li><code>client_ts</code> (string ISO8601): 클라 기준 요청 시각(로그/분석용)</li>
 </ul>
 <h3>(2) Request Example (curl)</h3>
-<pre><code class="language-bash">curl -X POST&quot;&lt;https://ocr.example.com/api/v1/receipts/ocr&gt;&quot; \\
+<pre><code class="language-bash">curl -X POST&quot;&lt;https://ocr.example.com/api/v2/receipts/ocr&gt;&quot; \\
   -H&quot;X-Internal-Token: INTERNAL_SHARED_SECRET&quot; \\
   -F&quot;user_id=123&quot; \\
   -F&quot;request_id=req_20260106_0001&quot; \\
