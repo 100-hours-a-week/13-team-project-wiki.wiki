@@ -794,6 +794,5 @@ HTTP | code | 의미
 <li><strong>Backend → RDB</strong>: OCR 결과 저장(영수증/정산 도메인 테이블)</li>
 <li>(옵션) <strong>LLM</strong>: OCR 텍스트의 라인아이템 구조화 파싱(불안정 시 룰 fallback)</li>
 </ul>
-<!-- notionvc: ce74555e-36bd-451b-9f7e-6ef3ca1ea247 -->
 
 <!-- notionvc: 8c0f0c72-cf05-441b-a9ec-183fb168a5b0 -->
