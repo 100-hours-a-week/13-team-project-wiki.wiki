@@ -5,8 +5,9 @@
 <h2>🤖 AI</h2>
 
 - <h3>🤖 <a href="AI-Wiki">AI Wiki</a></h3>
-- <a href="API">API 설계</a>
-- <a href="AI_Architecture">Architecture 설계</a>
+- <a href="API">1단계:모델 API 설계</a>
+- <a href="Optimization">2단계:모델 추론 성능 최적화</a>
+- <a href="AI_Architecture">3단게:서비스 아키텍처 모듈화</a>
 
 
 <h2>☁️ Cloud</h2>
