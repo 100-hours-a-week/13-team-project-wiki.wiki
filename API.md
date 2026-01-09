@@ -486,6 +486,7 @@ HTTP | error.code | 의미 | 발생 조건(예시) | 백엔드 대응
 
 <!-- notionvc: 8c0f0c72-cf05-441b-a9ec-183fb168a5b0 -->
 
+<br><br>
 <h1>OCR</h1>
 <h2>목적</h2>
 <p>영수증 이미지(파일)를 업로드하면 <strong>OCR + 파싱</strong>을 통해 <strong>항목/수량/단가/금액/총액</strong>을 추출하고, 백엔드가 바로 저장/정산에 쓸 수 있도록 <strong>구조화된 JSON</strong>으로 반환한다.</p>
