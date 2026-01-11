@@ -12,7 +12,7 @@
 
 <h2>☁️ Cloud</h2>
 
-- <h3>☁️ <a href="Cloud-Wiki">Cloud Wiki</a></h3>
+- <h3>☁️ <a href="cloud/Cloud-Wiki">Cloud Wiki</a></h3>
 
 <h2>💻 FullStack</h2>
 

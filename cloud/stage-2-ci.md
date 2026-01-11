@@ -1,4 +1,83 @@
+> 단계: 2단계  
+> 범주: CI(지속적 통합) 파이프라인 구축 설계  
+> 허브: [Cloud Wiki](./Cloud-Wiki.md)  
+> 관련 문서: [수작업 배포 설계](./stage-1-bigbang.md), [CD 파이프라인 구축 설계](./stage-3-cd.md)
+
 # 2단계: CI(지속적 통합) 파이프라인 구축 설계
+
+## 목차
+
+  - [CI 도구 비교분석](#ci-도구-비교분석)
+  - [평가 기준 정의](#평가-기준-정의)
+  - [GitHub 사용 시](#github-사용-시)
+  - [GitLab 사용 시](#gitlab-사용-시)
+  - [Bitbucket 사용 시](#bitbucket-사용-시)
+  - [플랫폼 미정 시](#플랫폼-미정-시)
+    - [현재 GitHub를 사용하고 있으므로, 플랫폼 연동 (상)과 설정 편의성 (상)을 모두 충족하는 **GitHub Actions**를 CI 도구로 선택했습니다.](#현재-github를-사용하고-있으므로-플랫폼-연동-상과-설정-편의성-상을-모두-충족하는-github-actions를-ci-도구로-선택했습니다)
+- [CI 도입 효과](#ci-도입-효과)
+  - [코드 통합 문제 해결 관점](#코드-통합-문제-해결-관점)
+    - [1. 빌드 실패 조기 감지](#1-빌드-실패-조기-감지)
+    - [2. 의존성 충돌 방지](#2-의존성-충돌-방지)
+    - [3. 기능 병합 오류 검출](#3-기능-병합-오류-검출)
+  - [테스트 자동화 관점](#테스트-자동화-관점)
+    - [4. 수동 검증 제거](#4-수동-검증-제거)
+    - [5. 빠른 피드백 루프](#5-빠른-피드백-루프)
+  - [품질 관리 관점](#품질-관리-관점)
+    - [6. 코드 품질 기준 강제](#6-코드-품질-기준-강제)
+    - [7. 품질 트렌드 가시화](#7-품질-트렌드-가시화)
+  - [팀 협업 관점](#팀-협업-관점)
+    - [8. 코드 리뷰 효율화](#8-코드-리뷰-효율화)
+    - [9. 안정적인 메인 브랜치 유지](#9-안정적인-메인-브랜치-유지)
+- [CI 파이프라인 구체화](#ci-파이프라인-구체화)
+  - [브랜치 전략 연계 CI 정책](#브랜치-전략-연계-ci-정책)
+    - [트리거 정책](#트리거-정책)
+  - [Branch Protection 설정](#branch-protection-설정)
+    - [비활성화 유지 항목](#비활성화-유지-항목)
+    - [브랜치별 적용](#브랜치별-적용)
+  - [PR 생성/업데이트 시 CI의 단계별 내용](#pr-생성업데이트-시-ci의-단계별-내용)
+    - [트리거 조건](#트리거-조건)
+    - [Stage 1: Lint (코드 스타일 검사)](#stage-1-lint-코드-스타일-검사)
+    - [목적](#목적)
+    - [작업 내용](#작업-내용)
+    - [산출물](#산출물)
+  - [Stage 2: Build (빌드 단계)](#stage-2-build-빌드-단계)
+    - [목적](#목적-1)
+    - [작업 내용](#작업-내용-1)
+    - [산출물](#산출물-1)
+  - [Stage 3: Static Analysis (SpotBugs)](#stage-3-static-analysis-spotbugs)
+    - [목적](#목적-2)
+  - [2) CI 실패 기준으로 정한 SpotBugs 항목](#2-ci-실패-기준으로-정한-spotbugs-항목)
+  - [(1) 실행 중 바로 터질 수 있는 문제(Runtime Safety)](#1-실행-중-바로-터질-수-있는-문제runtime-safety)
+  - [(2) 동시성 문제(Concurrency)](#2-동시성-문제concurrency)
+  - [(3) 비효율 코드(Efficiency)](#3-비효율-코드efficiency)
+    - [언급된 SpotBugs 3가지 항목이 CI실패 기준으로 결정한이유](#언급된-spotbugs-3가지-항목이-ci실패-기준으로-결정한이유)
+  - [Stage 4: Test (테스트 단계)](#stage-4-test-테스트-단계)
+    - [목적](#목적-3)
+    - [작업 내용](#작업-내용-2)
+    - [전체 테스트 상세](#전체-테스트-상세)
+    - [Vitest 사용 이유](#vitest-사용-이유)
+    - [JaCoCo 사용 이유](#jacoco-사용-이유)
+    - [E2E 테스트 (main 브랜치 PR 한정)](#e2e-테스트-main-브랜치-pr-한정)
+    - [산출물](#산출물-2)
+  - [Stage 5: Artifact (산출물 저장 단계)](#stage-5-artifact-산출물-저장-단계)
+    - [목적](#목적-4)
+    - [저장소: GitHub Actions Artifact](#저장소-github-actions-artifact)
+    - [작업 내용](#작업-내용-3)
+    - [보관 정책](#보관-정책)
+    - [산출물](#산출물-3)
+    - [GitHub Actions CI 설정 명세](#github-actions-ci-설정-명세)
+    - [파일 위치](#파일-위치)
+    - [1. 트리거 설정](#1-트리거-설정)
+    - [2. 환경 설정](#2-환경-설정)
+    - [3. Build 단계](#3-build-단계)
+    - [4. Test 단계](#4-test-단계)
+    - [5. Static Analysis 단계](#5-static-analysis-단계)
+    - [6. Artifact 단계](#6-artifact-단계)
+  - [Backend SpringBoot CI](#backend-springboot-ci)
+  - [Frontend CI Dev](#frontend-ci-dev)
+  - [Frontend CI Main](#frontend-ci-main)
+  - [AI FastAPI CI](#ai-fastapi-ci)
+
 
 ## CI 도구 비교분석
 
@@ -710,7 +789,7 @@ checkstyle {
         with:
           name: test-report
           path: build/reports/tests/test/
-          retention-days: 
+          retention-days: 14
 
       - name: Upload Coverage Report
         if: always()
@@ -718,7 +797,7 @@ checkstyle {
         with:
           name: coverage-report
           path: build/reports/jacoco/test/html/
-          retention-days: 
+          retention-days: 14
 
       - name: Upload Checkstyle Report
         if: always()
@@ -730,7 +809,7 @@ checkstyle {
 
 ```
 
-## Backend SpringBoog CI
+## Backend SpringBoot CI
 
 ```yaml
 name: BE PR CI Pipeline
@@ -1051,314 +1130,3 @@ jobs:
           retention-days: 14
 
 ```
-<h2>Backend SpringBoot CI</h2>
-<pre><code class="language-yaml">name: BE PR CI Pipeline
-
-on:
-  pull_request:
-    branches: [main, develop]
-    types: [opened, synchronize, reopened]
-
-jobs:
-  ci:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17 (with Gradle cache)
-        uses: actions/setup-java@v4
-        with:
-          java-version: &quot;17&quot;
-          distribution: &quot;temurin&quot;
-          cache: gradle
-
-      - name: Lint &amp; static analysis
-        run: ./gradlew checkstyleMain checkstyleTest --no-daemon
-
-      - name: Package
-        run: ./gradlew bootJar --no-daemon
-
-      - name: Static analysis (SpotBugs)
-        run: ./gradlew spotbugsMain spotbugsTest --no-daemon
-
-      - name: Run tests
-        run: ./gradlew test --no-daemon
-
-      - name: Verify coverage
-        run: ./gradlew jacocoTestCoverageVerification --no-daemon
-
-      - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-report-${{ github.sha }}
-          path: build/reports/tests/test/
-          retention-days: 14
-
-      - name: Upload coverage reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-report-${{ github.sha }}
-          path: build/reports/jacoco/
-          retention-days: 14
-
-      - name: Upload build artifact (jar)
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-jar-${{ github.sha }}
-          path: build/libs/*.jar
-          retention-days: 14
-
-      - name: Upload build artifact (jar) - latest
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: artifact-jar-latest
-          path: build/libs/*.jar
-          retention-days: 14
-</code></pre>
-<h2>Frontend CI Dev</h2>
-<pre><code class="language-yaml">name: FE DEV PR CI Pipeline
-
-on:
-  pull_request:
-    branches: [develop]
-    types: [opened, synchronize, reopened]
-
-jobs:
-  ci:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: &quot;20&quot;
-          cache: &quot;npm&quot;
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint --if-present
-
-      - name: Type check
-        run: npm run typecheck --if-present
-
-      - name: Build
-        run: npm run build
-
-      - name: Unit tests
-        run: npm test --if-present
-
-      - name: Upload lint/test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-report-${{ github.sha }}
-          path: |
-            coverage/**
-            test-results/**
-            reports/**
-            junit.xml
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload build artifact - sha
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-${{ github.sha }}
-          path: |
-            public/**
-            package.json
-            package-lock.json
-          retention-days: 14
-
-      - name: Upload build artifact - latest
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-latest
-          path: |
-            public/**
-            package.json
-            package-lock.json
-          retention-days: 14
-
-</code></pre>
-<h2>Frontend CI Main</h2>
-<pre><code class="language-yaml">name: FE MAIN PR CI Pipeline
-
-on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened]
-
-jobs:
-  ci:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: &quot;20&quot;
-          cache: &quot;npm&quot;
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint --if-present
-
-      - name: Type check
-        run: npm run typecheck --if-present
-
-      - name: Build
-        run: npm run build
-
-      - name: Unit tests
-        run: npm test --if-present
-
-      - name: Install Playwright Browsers
-        run: npx playwright install --with-deps chromium
-
-      - name: Start server
-        run: |
-          npm run start &amp;
-          npx wait-on &lt;http://localhost:3000&gt; --timeout 60000
-        env:
-          NODE_ENV: production
-
-      - name: Run E2E tests
-        run: npm run test:e2e --if-present
-
-      - name: Upload lint/test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-report-${{ github.sha }}
-          path: |
-            coverage/**
-            test-results/**
-            reports/**
-            junit.xml
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload build artifact - sha
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-${{ github.sha }}
-          path: |
-            public/**
-            package.json
-            package-lock.json
-          retention-days: 14
-
-      - name: Upload build artifact - latest
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-latest
-          path: |
-            public/**
-            package.json
-            package-lock.json
-          retention-days: 14
-</code></pre>
-<h2>AI FastAPI CI</h2>
-<pre><code class="language-yaml">name: AI PR CI Pipeline
-
-on:
-  pull_request:
-    branches: [main, develop]
-    types: [opened, synchronize, reopened]
-
-jobs:
-  ci:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
-        with:
-          python-version: &quot;3.11&quot;
-          cache: &quot;pip&quot;
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-
-      - name: Lint (ruff)
-        run: ruff check .
-
-      - name: Format check (ruff)
-        run: ruff format --check .
-
-      - name: Type check (mypy)
-        run: mypy . --ignore-missing-imports
-
-      - name: Build artifact (wheel) - sha
-        if: success()
-        run: |
-          python -m pip install build
-          python -m build
-
-      - name: Run tests (pytest + coverage)
-        run: |
-          pytest -q --maxfail=1 --disable-warnings \\
-            --junitxml=pytest.xml \\
-            --cov=ai-app \\
-            --cov-report=term-missing \\
-            --cov-report=xml:coverage.xml \\
-            --cov-report=html:htmlcov
-
-      - name: Upload reports (tests/coverage)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ai-ci-reports-${{ github.sha }}
-          path: |
-            pytest.xml
-            htmlcov/**
-            coverage.xml
-            reports/**
-            test-results/**
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload build artifact (wheel/sdist) - sha
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: python-dist-${{ github.sha }}
-          path: dist/**
-          retention-days: 14
-
-      - name: Upload build artifact (wheel/sdist) - latest
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: python-dist-latest
-          path: dist/**
-          retention-days: 14
-
-</code></pre>
-<!-- notionvc: 58fd12dc-caac-4f69-9f3c-d80a5e1de1f4 -->
