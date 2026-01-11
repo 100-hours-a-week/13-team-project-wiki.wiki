@@ -9,10 +9,9 @@
 - <a href="Optimization">2단계:모델 추론 성능 최적화</a>
 - <a href="AI_Architecture">3단게:서비스 아키텍처 모듈화</a>
 
-
 <h2>☁️ Cloud</h2>
 
-- <h3>☁️ <a href="cloud/Cloud-Wiki">Cloud Wiki</a></h3>
+- <h3>☁️ <a href="Cloud-Wiki">Cloud Wiki</a></h3>
 
 <h2>💻 FullStack</h2>
 
