@@ -1,85 +1,6 @@
-> 단계: 2단계  
-> 범주: CI(지속적 통합) 파이프라인 구축 설계  
-> 허브: [Cloud Wiki](./Cloud-Wiki.md)  
-> 관련 문서: [수작업 배포 설계](./stage-1-bigbang.md), [CD 파이프라인 구축 설계](./stage-3-cd.md)
+# **2단계: CI(지속적 통합) 파이프라인 구축 설계**
 
-# 2단계: CI(지속적 통합) 파이프라인 구축 설계
-
-## 목차
-
-  - [CI 도구 비교분석](#ci-도구-비교분석)
-  - [평가 기준 정의](#평가-기준-정의)
-  - [GitHub 사용 시](#github-사용-시)
-  - [GitLab 사용 시](#gitlab-사용-시)
-  - [Bitbucket 사용 시](#bitbucket-사용-시)
-  - [플랫폼 미정 시](#플랫폼-미정-시)
-    - [현재 GitHub를 사용하고 있으므로, 플랫폼 연동 (상)과 설정 편의성 (상)을 모두 충족하는 **GitHub Actions**를 CI 도구로 선택했습니다.](#현재-github를-사용하고-있으므로-플랫폼-연동-상과-설정-편의성-상을-모두-충족하는-github-actions를-ci-도구로-선택했습니다)
-- [CI 도입 효과](#ci-도입-효과)
-  - [코드 통합 문제 해결 관점](#코드-통합-문제-해결-관점)
-    - [1. 빌드 실패 조기 감지](#1-빌드-실패-조기-감지)
-    - [2. 의존성 충돌 방지](#2-의존성-충돌-방지)
-    - [3. 기능 병합 오류 검출](#3-기능-병합-오류-검출)
-  - [테스트 자동화 관점](#테스트-자동화-관점)
-    - [4. 수동 검증 제거](#4-수동-검증-제거)
-    - [5. 빠른 피드백 루프](#5-빠른-피드백-루프)
-  - [품질 관리 관점](#품질-관리-관점)
-    - [6. 코드 품질 기준 강제](#6-코드-품질-기준-강제)
-    - [7. 품질 트렌드 가시화](#7-품질-트렌드-가시화)
-  - [팀 협업 관점](#팀-협업-관점)
-    - [8. 코드 리뷰 효율화](#8-코드-리뷰-효율화)
-    - [9. 안정적인 메인 브랜치 유지](#9-안정적인-메인-브랜치-유지)
-- [CI 파이프라인 구체화](#ci-파이프라인-구체화)
-  - [브랜치 전략 연계 CI 정책](#브랜치-전략-연계-ci-정책)
-    - [트리거 정책](#트리거-정책)
-  - [Branch Protection 설정](#branch-protection-설정)
-    - [비활성화 유지 항목](#비활성화-유지-항목)
-    - [브랜치별 적용](#브랜치별-적용)
-  - [PR 생성/업데이트 시 CI의 단계별 내용](#pr-생성업데이트-시-ci의-단계별-내용)
-    - [트리거 조건](#트리거-조건)
-    - [Stage 1: Lint (코드 스타일 검사)](#stage-1-lint-코드-스타일-검사)
-    - [목적](#목적)
-    - [작업 내용](#작업-내용)
-    - [산출물](#산출물)
-  - [Stage 2: Build (빌드 단계)](#stage-2-build-빌드-단계)
-    - [목적](#목적-1)
-    - [작업 내용](#작업-내용-1)
-    - [산출물](#산출물-1)
-  - [Stage 3: Static Analysis (SpotBugs)](#stage-3-static-analysis-spotbugs)
-    - [목적](#목적-2)
-  - [2) CI 실패 기준으로 정한 SpotBugs 항목](#2-ci-실패-기준으로-정한-spotbugs-항목)
-  - [(1) 실행 중 바로 터질 수 있는 문제(Runtime Safety)](#1-실행-중-바로-터질-수-있는-문제runtime-safety)
-  - [(2) 동시성 문제(Concurrency)](#2-동시성-문제concurrency)
-  - [(3) 비효율 코드(Efficiency)](#3-비효율-코드efficiency)
-    - [언급된 SpotBugs 3가지 항목이 CI실패 기준으로 결정한이유](#언급된-spotbugs-3가지-항목이-ci실패-기준으로-결정한이유)
-  - [Stage 4: Test (테스트 단계)](#stage-4-test-테스트-단계)
-    - [목적](#목적-3)
-    - [작업 내용](#작업-내용-2)
-    - [전체 테스트 상세](#전체-테스트-상세)
-    - [Vitest 사용 이유](#vitest-사용-이유)
-    - [JaCoCo 사용 이유](#jacoco-사용-이유)
-    - [E2E 테스트 (main 브랜치 PR 한정)](#e2e-테스트-main-브랜치-pr-한정)
-    - [산출물](#산출물-2)
-  - [Stage 5: Artifact (산출물 저장 단계)](#stage-5-artifact-산출물-저장-단계)
-    - [목적](#목적-4)
-    - [저장소: GitHub Actions Artifact](#저장소-github-actions-artifact)
-    - [작업 내용](#작업-내용-3)
-    - [보관 정책](#보관-정책)
-    - [산출물](#산출물-3)
-    - [GitHub Actions CI 설정 명세](#github-actions-ci-설정-명세)
-    - [파일 위치](#파일-위치)
-    - [1. 트리거 설정](#1-트리거-설정)
-    - [2. 환경 설정](#2-환경-설정)
-    - [3. Build 단계](#3-build-단계)
-    - [4. Test 단계](#4-test-단계)
-    - [5. Static Analysis 단계](#5-static-analysis-단계)
-    - [6. Artifact 단계](#6-artifact-단계)
-  - [Backend SpringBoot CI](#backend-springboot-ci)
-  - [Frontend CI Dev](#frontend-ci-dev)
-  - [Frontend CI Main](#frontend-ci-main)
-  - [AI FastAPI CI](#ai-fastapi-ci)
-
-
-## CI 도구 비교분석
+# 💡 CI 도구 비교분석
 
 ---
 
@@ -92,74 +13,22 @@
 **1순위: 플랫폼 연동** - 사용 중인 플랫폼과의 네이티브 통합 여부
 **2순위: 설정 편의성** - 빠른 구축과 낮은 유지보수 부담
 
-해당 순위를 고려한 이유는 플랫폼 연동과 설정 편의성이 피드백 루프의 속도와 가장 연관이 있다고 판단했기 때문입니다.
+## CI 도구별 특징 및 작업 환경 적합성
 
-## 평가 기준 정의
+우리가 설정한 **플랫폼 연동성**과 **설정 편의성**은 결국 개발자가 도구 자체를 관리하는 데 쓰는 시간을 줄여, 본연의 업무인 코드 통합과 오류 수정에 집중하게 만드는 요소입니다.
 
-**플랫폼 연동**
-
-| 등급 | 정의 |
-| --- | --- |
-| (상) | 네이티브 통합, 파일 추가만으로 동작 |
-| (중) | 별도 서비스 가입 후 OAuth 연동 (클릭 몇 번) |
-| (하) | 웹훅 + 플러그인 수동 설정, 또는 미러링/사용 불가 |
-
-**설정 편의성**
-
-| 등급 | 정의 |
-| --- | --- |
-| (상) | YAML 파일 추가만으로 동작 |
-| (하) | 서버 구축, 플러그인 설치 및 관리 필요 |
-
----
-
-아래는 사용하는 공유 저장소 플랫폼에 따라 평가를 작성한 내용입니다.
-
-## GitHub 사용 시
-
-| 도구 | 플랫폼 연동 | 설정 편의성 |
+| **도구** | **플랫폼 연동 방식 (Context 유지)** | **설정 및 유지보수 편의성** |
 | --- | --- | --- |
-| GitHub Actions | (상) 네이티브 통합, 파일 추가만으로 PR 트리거 자동 연결 | (상) YAML 파일 추가만으로 동작 |
-| CircleCI | (중) 별도 가입 후 OAuth 연동, 클릭 몇 번으로 완료 | (상) YAML 파일 추가만으로 동작 |
-| GitLab CI | (하) GitHub 저장소를 GitLab으로 미러링해야 사용 가능 | (상) YAML 파일 추가만으로 동작 |
-| Jenkins | (하) 서버에 플러그인 설치 후 웹훅 URL 수동 등록 필요 | (하) 서버 구축, 플러그인 설치 및 관리 필요 |
+| **GitHub Actions** | **완전한 네이티브 통합:** 코드 저장소(GitHub)와 CI 환경이 하나로 합쳐져 있습니다. PR 내에서 빌드 결과와 에러 로그를 즉시 확인하므로 **맥락 전환(Context Switching)이 발생하지 않습니다.** | 별도의 서버나 가입 없이 `.github/workflows` 폴더에 YAML 파일만 추가하면 즉시 구동됩니다. 인프라 관리 부담이 전혀 없습니다. |
+| **CircleCI** | **외부 OAuth 연동:** 별도 서비스 가입 후 GitHub과 연결합니다. 빠른 빌드 속도를 제공하지만, 상세 로그 확인을 위해 외부 대시보드로 이동해야 하는 단계가 추가됩니다. | 클라우드 기반으로 YAML 설정 방식을 따르나, GitHub 외부에서 설정 및 권한 관리를 별도로 수행해야 합니다. |
+| **Jenkins** | **플러그인 기반 수동 연동:** 서버를 직접 구축하고 웹훅(Webhook)을 연결해야 합니다. 저장소와의 실시간 연동을 위해 많은 수동 설정과 플러그인 관리가 동반됩니다. | 설치부터 보안 업데이트, 플러그인 호환성 관리까지 상당한 운영 리소스가 소모됩니다. 초기 구축 및 유지보수 비용이 가장 높습니다. |
+| **GitLab CI / Bitbucket** | **특정 플랫폼 전용:** 각자의 저장소 서비스 내에서는 GitHub Actions와 유사한 네이티브 경험을 제공합니다. | GitHub 저장소와 연동할 경우 코드 미러링이나 복잡한 연동 브릿지를 구성해야 하므로 설정 효율이 급격히 떨어집니다. |
 
----
+### GitHub Actions 선택 이유
 
-## GitLab 사용 시
+저희는 **GitHub**을 저장소로 사용하므로, **외부 도구와 다른 속도를 확보**하기 위해 GitHub Actions를 선택했습니다. 예를 들어, 점심 피크 직전 긴급 버그 발생 시, 외부 CI로 탭을 전환하는 시간조차 낭비입니다. GitHub PR 화면 내에서 효과적으로 ****처리하여 CI 도구로 인한 대응 지연을 방지합니다.
 
-| 도구 | 플랫폼 연동 | 설정 편의성 |
-| --- | --- | --- |
-| GitLab CI | (상) 네이티브 통합, 파일 추가만으로 MR 트리거 자동 연결 | (상) YAML 파일 추가만으로 동작 |
-| CircleCI | (중) 별도 가입 후 OAuth 연동, 클릭 몇 번으로 완료 | (상) YAML 파일 추가만으로 동작 |
-| Jenkins | (하) 서버에 플러그인 설치 후 웹훅 URL 수동 등록 필요 | (하) 서버 구축, 플러그인 설치 및 관리 필요 |
-| GitHub Actions | (하) GitLab 저장소 직접 지원하지 않음 | - |
-
----
-
-## Bitbucket 사용 시
-
-| 도구 | 플랫폼 연동 | 설정 편의성 |
-| --- | --- | --- |
-| Bitbucket Pipelines | (상) 네이티브 통합, 파일 추가만으로 PR 트리거 자동 연결 | (상) YAML 파일 추가만으로 동작 |
-| CircleCI | (중) 별도 가입 후 OAuth 연동, 클릭 몇 번으로 완료 | (상) YAML 파일 추가만으로 동작 |
-| Jenkins | (하) 서버에 플러그인 설치 후 웹훅 URL 수동 등록 필요 | (하) 서버 구축, 플러그인 설치 및 관리 필요 |
-| GitHub Actions | (하) GitLab 저장소 직접 지원하지 않음 | - |
-
----
-
-## 플랫폼 미정 시
-
-| 도구 | 플랫폼 연동 | 설정 편의성 |
-| --- | --- | --- |
-| CircleCI | (중) GitHub, GitLab, Bitbucket 모두 OAuth 연동 지원 | (상) YAML 파일 추가만으로 동작 |
-| Jenkins | (하) 어떤 플랫폼이든 웹훅 + 플러그인 수동 설정 필요 | (하) 서버 구축, 플러그인 설치 및 관리 필요 |
-
----
-
-### 현재 GitHub를 사용하고 있으므로, 플랫폼 연동 (상)과 설정 편의성 (상)을 모두 충족하는 **GitHub Actions**를 CI 도구로 선택했습니다.
-
-# CI 도입 효과
+# 💡 CI 도입 효과
 
 ---
 
@@ -308,7 +177,7 @@
 
 ---
 
-# CI 파이프라인 구체화
+# 💡 CI 파이프라인 구체화
 
 ---
 
@@ -324,28 +193,28 @@ flowchart TD
         B --> C{PR 존재?}
         C -->|No| D[Create Pull Request]
         C -->|Yes| E[PR 업데이트]
-        D --> F[🔄 CI 작동]
+        D --> F[CI 작동]
         E --> F
         F --> G{CI 결과}
-        G -->|실패| H[❌ 머지 차단]
+        G -->|실패| H[머지 차단]
         H --> A
-        G -->|성공| I[✅ 리뷰 대기]
+        G -->|성공| I[리뷰 대기]
         I --> J[코드 리뷰 승인]
         J --> K[Merge to develop]
     end
 
     subgraph pr_main["PR → main"]
         K --> L[Create Pull Request]
-        L --> M[🔄 CI 작동]
+        L --> M[CI 작동]
         M --> N{CI 결과}
-        N -->|실패| O[❌ 머지 차단]
-        N -->|성공| P[✅ 리뷰 대기]
+        N -->|실패| O[머지 차단]
+        N -->|성공| P[리뷰 대기]
         P --> Q[코드 리뷰 승인]
         Q --> R[Merge to main]
     end
 
     subgraph main_branch["main (배포용)"]
-        R --> S[🚀 배포 가능 상태]
+        R --> S[배포 가능 상태]
     end
 
     style F fill:#4CAF50,color:#fff
@@ -361,7 +230,7 @@ flowchart TD
 
 Push 트리거는 PR 검증과 중복되어 피드백 속도와 리소스 효율을 저하시키므로 제외했습니다.
 
-### 트리거 정책
+## 트리거 정책
 
 | 이벤트 | 대상 브랜치 | CI 실행 범위 | 목적 |
 | --- | --- | --- | --- |
@@ -392,41 +261,41 @@ Stage 6: Artifact → 산출물 저장 | 배포 전 최종 검증 |
 | 설정 항목 | 하위 옵션 | 활성화 | 설명 |
 | --- | --- | --- | --- |
 | **Branch name pattern** | - | `develop`,`main` | 보호할 브랜치 이름 |
-| **Require a pull request before merging** | - | ✅ | PR 없이 직접 push 금지 |
-|  | Require approvals | ✅ (1명) | 최소 1명 코드 리뷰 승인 필요 |
-|  | Dismiss stale pull request approvals when new commits are pushed | ✅ | 새 커밋 시 기존 승인 무효화 |
-| **Require status checks to pass before merging** | - | ✅ | CI 통과해야 머지 가능 |
-|  | Require branches to be up to date before merging | ✅ | 대상 브랜치 최신 상태 강제 |
-|  | Status checks (검색해서 추가) | ✅ | `build`, `test` 등 CI job 선택 |
-| **Do not allow bypassing the above settings** | - | ✅ | 관리자도 규칙 우회 불가 |
+| **Require a pull request before merging** | - | O | PR 없이 직접 push 금지 |
+|  | Require approvals | O (1명) | 최소 1명 코드 리뷰 승인 필요 |
+|  | Dismiss stale pull request approvals when new commits are pushed | O | 새 커밋 시 기존 승인 무효화 |
+| **Require status checks to pass before merging** | - | O | CI 통과해야 머지 가능 |
+|  | Require branches to be up to date before merging | O | 대상 브랜치 최신 상태 강제 |
+|  | Status checks (검색해서 추가) | O | `build`, `test` 등 CI job 선택 |
+| **Do not allow bypassing the above settings** | - | O | 관리자도 규칙 우회 불가 |
 
 ### 비활성화 유지 항목
 
 | 설정 항목 | 활성화 | 이유 |
 | --- | --- | --- |
-| Allow force pushes | ❌ | 히스토리 변조 방지 |
-| Allow deletions | ❌ | 브랜치 삭제 방지 |
+| Allow force pushes | X | 히스토리 변조 방지 |
+| Allow deletions | X | 브랜치 삭제 방지 |
 
 ### 브랜치별 적용
 
 | 브랜치 | 규칙 생성 | 비고 |
 | --- | --- | --- |
-| `develop` | ✅ | 통합 브랜치 보호 |
-| `main` | ✅ | 배포 브랜치 보호 |
-| `feature/*` | ❌ | 개인 작업 브랜치, 보호 불필요 |
+| `develop` | O | 통합 브랜치 보호 |
+| `main` | O | 배포 브랜치 보호 |
+| `feature/*` | X | 개인 작업 브랜치, 보호 불필요 |
+
+# 💡PR 생성/업데이트 시 CI 단계별 상세
 
 ---
 
-## PR 생성/업데이트 시 CI의 단계별 내용
-
-### 트리거 조건
+## 트리거 조건
 
 - PR 생성 시
 - PR 업데이트 시 (새 커밋 푸시)
 
 ---
 
-### Stage 1: Lint (코드 스타일 검사)
+## Stage 1: Lint (코드 스타일 검사)
 
 ### 목적
 
@@ -480,22 +349,22 @@ Stage 6: Artifact → 산출물 저장 | 배포 전 최종 검증 |
 
 바이트코드 기반 잠재적 버그를 사전에 탐지하기 위함입니다.
 
-## 2) CI 실패 기준으로 정한 SpotBugs 항목
+### CI 실패 기준으로 정한 SpotBugs 항목
 
-## (1) 실행 중 바로 터질 수 있는 문제(Runtime Safety)
+### 1) 실행 중 바로 터질 수 있는 문제
 
 - 예시:
     - null을 잘못 다뤄서 NPE가 날 수 있는 코드
     - 파일/DB 연결 등을 열어놓고 닫지 않는 코드(리소스 누수)
 - 정책:
-    - SpotBugs가 “심각도 높음(High)”로 표시하면, **빌드를 바로 실패 처리**합니다.
+    - SpotBugs가 “심각도 높음(High)”로 표시하면, 빌드를 바로 실패 처리합니다.
 - 이유:
     - 이런 문제는 실제 서비스에서 터지면 바로 장애로 이어지기 쉽기 때문에,
         
-        “나중에 고치자”가 아니라 **“애초에 서버에 못 올라가게 막는다”**는 쪽에 무게를 둡니다.
+        “나중에 고치자”가 아니라 “애초에 서버에 못 올라가게 막는다”는 쪽에 무게를 둡니다.
         
 
-## (2) 동시성 문제(Concurrency)
+### 2) 동시성 문제
 
 - 예시:
     - 여러 스레드가 같은 변수를 엉겹결에 같이 수정하는 코드
@@ -504,9 +373,9 @@ Stage 6: Artifact → 산출물 저장 | 배포 전 최종 검증 |
     - 마찬가지로 SpotBugs가 “심각도 높음(High)”로 표시하면 **빌드 실패**입니다.
 - 이유:
     - 동시성 버그는 재현도 어렵고, 한 번 터지면 원인 찾는 데 시간이 아주 많이 듭니다.
-    - 그래서 “나중에 장애 나면 고치자”가 아니라, **“CI 단계에서 일단 의심되는 건 다 막고 보고 보자”**는 쪽으로 설계합니다.
+    - 그래서 “나중에 장애 나면 고치자”가 아니라, “CI 단계에서 일단 의심되는 건 다 막고 보고 보자”는 쪽으로 설계합니다.
 
-## (3) 비효율 코드(Efficiency)
+### 3) 비효율 코드
 
 - 예시:
     - 불필요하게 매번 새 객체를 만드는 코드
@@ -515,117 +384,129 @@ Stage 6: Artifact → 산출물 저장 | 배포 전 최종 검증 |
     - 심각도가 **중간(Medium) 이상인 항목이 많아지면** 빌드를 실패시킵니다.
     - 개수가 적으면 리포트만 남기고, 코드 리뷰에서 같이 보면서 점진적으로 개선합니다.
 - 이유:
-    - 성능 관련 문제는 당장 장애는 아니지만, 쌓이면
-        
-        서버 비용 증가, 응답 시간 악화 같은 **‘서서히 오는 병’**이 됩니다.
-        
-    - 다만, 너무 예민하게 막으면 빌드가 자꾸 깨져서 개발 속도가 떨어지므로
-        
-        “심각한 건 막고, 나머지는 리포트로 관리하며 점점 줄여 나간다” 쪽으로 균형을 잡습니다.
-        
-    
-    ### 언급된 SpotBugs 3가지 항목이 CI실패 기준으로 결정한이유
-    
-    SpotBugs가 제공하는 많은 규칙 중에서도, “실제 장애로 직결되거나(안전성·동시성), 성능·비용을 장기적으로 악화시키는 경고”만 골라 CI의 Quality Gate로 사용합니다. 나머지 카테고리는 코드 리뷰나 별도 품질 활동으로도 충분히 관리 가능하고, 모두를 CI 실패 조건으로 삼으면 피드백 속도가 느려지거나 알림 피로(alert fatigue)만 늘어날 위험이 있기 때문에 핵심적인 항목들로 선택을 하였습니다.
-    
+    - 성능 관련 문제는 당장 장애는 아니지만, 쌓이면 서버 비용 증가, 응답 시간 악화가 발생합니다.
+    - 다만, 너무 예민하게 막으면 빌드가 자꾸 깨져서 개발 속도가 떨어지므로 “심각한 건 막고, 나머지는 리포트로 관리하며 점점 줄여 나간다” 쪽으로 균형을 잡았습니다.
+
+### 언급된 SpotBugs 3가지 항목이 CI실패 기준으로 결정한이유
+
+SpotBugs가 제공하는 많은 규칙 중에서도, “실제 장애로 직결되거나(안전성·동시성), 성능·비용을 장기적으로 악화시키는 경고”만 골라 CI의 Quality Gate로 사용합니다. 나머지 카테고리는 코드 리뷰나 별도 품질 활동으로도 충분히 관리 가능하고, 모두를 CI 실패 조건으로 삼으면 피드백 속도가 느려지거나 알림 피로만 늘어날 위험이 있기 때문에 핵심적인 항목들로 선택을 하였습니다.
 
 ---
 
-## Stage 4: Test (테스트 단계)
+## Stage 4: Test (핵심 로직 집중)
 
-### 목적
+## 1) 목적
 
-기능이 의도대로 동작하는지, 기존 기능이 깨지지 않았는지 검증하기 위함입니다.
+전체 코드의 형식을 맞추는 테스트가 아닌, 서비스 불능을 일으키는 핵심 도메인 로직의 결함을 빠르게 걸러내는 것을 목표로 합니다.
 
-### 작업 내용
+## 2) 작업 내용
 
-| 작업 | 설명 | 실패 시 의미 |
+| 작업 | 설명 | 도구 | 실패 시 의미 |
+| --- | --- | --- | --- |
+| 단위 테스트 | 개별 메서드/함수의 로직 검증 | JUnit 5, Vitest | 개별 로직 오류 |
+| 통합 테스트 | 컴포넌트 간 연동 및 핵심 비즈니스 흐름 검증 | @SpringBootTest + H2, RTL | 컴포넌트 연동 오류 |
+| 경량 모킹 | 외부 API(지도, 소셜 로그인)를 가짜로 대체하여 속도 최적화 | Mockito, `vi.mock` | 외부 의존성으로 인한 빌드 지연 방지 |
+| 선택적 커버리지 | 핵심 패키지의 테스트 누락 여부 확인 (전체 측정 X) | JaCoCo, Vitest | 주요 로직의 안정성 검증 부족 |
+
+## 3) 테스트 유형별 상세
+
+### (1) 단위 테스트
+
+| 구분 | Backend | Frontend |
 | --- | --- | --- |
-| 전체 테스트 실행 | Backend: `./gradlew test`, Frontend: `npm run test` | 개별 메서드/클래스/컴포넌트 로직 오류 |
-| 커버리지 측정 | Backend: JaCoCo, Frontend: Vitest Coverage | - |
-| 커버리지 검증 | 최소 커버리지 임계값 확인 | 테스트 부족 |
+| 대상 | 개별 Service 메서드, Domain 로직 | 개별 함수, 커스텀 Hook |
+| 예시 | 식단 필터링 알고리즘, 정산 계산 로직 | 검색 필터 로직, 상태 변환 함수 |
+| 도구 | JUnit 5 + AssertJ + Mockito | Vitest + `vi.mock` |
+| 특징 | 외부 의존성 모킹, 빠른 실행 | 브라우저 없이 실행, 즉각 피드백 |
 
-### 전체 테스트 상세
+### (2) 통합 테스트 (핵심 로직)
 
-| 환경 | 단위 테스트 | Mock | 통합 테스트 |
-| --- | --- | --- | --- |
-| Spring Boot | JUnit 5 + AssertJ | Mockito | @SpringBootTest + H2 |
-| React + Vite + TS | Vitest + React Testing Library | MSW | Vitest + React Testing Library |
+| 구분 | Backend | Frontend |
+| --- | --- | --- |
+| 대상 | Controller → Service → Repository 흐름 | 컴포넌트 → Hook → API 호출 흐름 |
+| 예시 | 음식점 검색 API 전체 흐름, 예약 생성 흐름 | 검색 폼 제출 → 결과 렌더링 흐름 |
+| 도구 | @SpringBootTest + H2 | Vitest + React Testing Library |
+| 특징 | 실제 DB(H2) 사용, 전체 컨텍스트 로드 | 사용자 인터랙션 시뮬레이션 |
 
-### Vitest 사용 이유
+## 4) 핵심 전략
 
-- Vite 네이티브 통합으로 별도 설정 최소화
-- Jest 호환 API로 학습 비용 낮음
-- TypeScript 기본 지원
-- 빠른 실행 속도 (HMR 활용)
+### (1) JaCoCo: "선택과 집중"
 
-### JaCoCo 사용 이유
+- **방식**: 전체 80% 같은 일괄 규제를 폐지하고, `service.filter.*`, `service.settlement.*` 등 버그 발생 시 치명적인 패키지만 90% 이상 측정합니다.
+- **이유**: 무의미한 DTO나 설정 파일 테스트를 강제하지 않아 개발 속도를 유지하면서도, 핵심 알고리즘의 리팩토링 안전망은 확보합니다.
 
-- Spring Boot 공식 지원 및 Gradle 플러그인 기본 제공
-- 별도 설치 없이 `build.gradle` 설정만으로 사용 가능
-- HTML 리포트로 라인별 커버리지 시각화 제공
+### (2) 모킹: "외부 의존성 격리"
 
-### E2E 테스트 (main 브랜치 PR 한정)
+- **단위 테스트**: Mockito, `vi.mock`으로 외부 의존성을 완전히 격리하여 빠른 실행
+- **통합 테스트**: H2 인메모리 DB로 실제 데이터 흐름 검증, 외부 API만 모킹
 
-| 작업 | 도구 | 설명 | 실패 시 의미 |
-| --- | --- | --- | --- |
-| E2E 테스트 실행 | playwright | 전체 시스템 검증 (UI → API → DB) | 시스템 통합 오류 |
+### (3) E2E 및 MSW 제외 근거
 
-playwright을 사용한 이유: 빠른 실행 속도로 E2E 테스트 시간 최소화, 병렬 실행 기본 지원, 크로스 브라우저 테스트 지원의 장점이 있음
+- **속도 중심**: 소규모 팀에서 E2E 유지보수 비용과 실행 시간은 빠른 피드백을 저해하는 가장 큰 장애물입니다.
+- **효율성**: 단위 테스트 + 통합 테스트 조합만으로도 핵심 비즈니스 로직을 충분히 검증 가능합니다.
 
-적용 조건: FE 레포의 main 브랜치 PR 생성/업데이트 시 실행
+## 5) 환경 및 도구 요약
 
-이유:
+| 구분 | Backend (Spring Boot) | Frontend (React + Vite) |
+| --- | --- | --- |
+| 단위 테스트 | JUnit 5 + AssertJ | Vitest |
+| 통합 테스트 | @SpringBootTest + H2 | Vitest + RTL |
+| 모킹 도구 | Mockito | `vi.mock` |
+| 커버리지 관리 | JaCoCo (핵심 패키지 전용) | Vitest (핵심 컴포넌트 전용) |
 
-- E2E 테스트는 브라우저 기반으로 UI → API → DB 전체 흐름을 검증하므로
-FE 레포에서 실행하는 것이 자연스러움
-- 실행 시간이 길어(10~30분) 모든 PR에 적용 시 CI 피드백 속도가 저하됨
-- 배포 전 최종 검증 단계인 main PR에서만 실행하여
-개발 생산성과 품질 검증의 균형을 유지함
+## 6) 산출물
 
-### 산출물
+- 단위 테스트 결과 리포트 (JUnit / Vitest)
+- 통합 테스트 결과 리포트 (JUnit / Vitest)
+- 핵심 패키지 커버리지 리포트 (JaCoCo / Vitest)
 
-- JUnit 테스트 결과 XML
-- Vitest 테스트 결과
-- JaCoCo 커버리지 리포트 (Backend)
-- Vitest Coverage 리포트 (Frontend)
-- E2E 테스트 결과 (main PR 시)
+## 결론
 
----
+느린 전체 검토보다 빠르고 정확한 핵심 검토를 선택했습니다. 단위 테스트로 개별 로직을, 통합 테스트로 핵심 비즈니스 흐름을 검증하여 개발자는 푸시 후 빠른 시간 내에 피드백을 받을 수 있습니다.
 
 ---
 
 ## Stage 5: Artifact (산출물 저장 단계)
 
-### 목적
+## 목적
 
 빌드 및 검증 결과물 보관, 리뷰어 확인 및 추후 디버깅 용도로 사용하기 위함입니다.
 
-### 저장소: GitHub Actions Artifact
+## 저장소 비교
 
-| 선택 이유 | 설명 |
-| --- | --- |
-| 설정 간편 | 별도 외부 저장소 연동 불필요 |
-| GitHub 통합 | PR 페이지에서 바로 다운로드 가능 |
-| 비용 | Public 레포 무료 |
+### Nexus Repository
 
-### 작업 내용
+빌드 아티팩트(JAR, npm 패키지 등)의 버전 관리 및 배포용 저장소로 사용됩니다. 장기 보관과 아티팩트 버전 관리에 강점이 있으나, 별도 서버 구축이 필요하고 설정 복잡도가 높다는 특징이 있습니다.
+
+### AWS S3
+
+범용 파일 저장소로 장기 보관이 필요한 경우 적합합니다. 보관 기간 제한이 없고 외부 공유가 용이하나, IAM 및 버킷 설정이 필요하고 사용량 기반 비용이 발생한다는 특징이 있습니다.
+
+### GitHub Actions Artifact
+
+CI 파이프라인 산출물의 임시 보관 용도로 설계되었습니다. 최대 90일 보관 제한이 있으나, GitHub Actions와 네이티브 통합되어 별도 설정 없이 사용이 가능합니다.
+
+## 저장소 선택: GitHub Actions Artifact
+
+CI 리포트(테스트, 커버리지, 정적 분석)는 단기 참조 목적이므로 장기 보관이 불필요합니다. GitHub 레포지토리와 GitHub Actions를 이미 사용 중이고, 동일 인프라 내에서 별도 연동 없이 즉시 사용 가능한 GitHub Actions Artifact를 선택하였습니다. PR 페이지에서 바로 다운로드 가능하여 리뷰어 접근성이 높고, Public 레포 기준 무료로 사용 가능하다는 특징도 있습니다.
+
+## 작업 내용
 
 | 작업 | 설명 |
 | --- | --- |
 | 테스트 리포트 업로드 | JUnit XML, Vitest 결과 |
 | 커버리지 리포트 업로드 | JaCoCo HTML, Vitest Coverage |
-| 정적 분석 리포트 업로드 | Checkstyle, SpotBugs, ESLint 결과 |
+| 정적 분석 리포트 업로드 | Checkstyle, ESLint 결과 |
 
-### 보관 정책
+## 보관 정책
 
 | 항목 | 설정값 |
 | --- | --- |
-| 보관 기간 | 14일 |
-- 버전 주기(2주) 내 빌드 이력 보관으로 디버깅 충분
+| 보관 기간 | 30일 |
+- 버전 주기(2주) 고려 시 최근 2개 버전까지 보관
 - PR 머지 후 2주 이후 리포트 참조 빈도 낮음
 
-### 산출물
+## 산출물
 
 - 테스트 결과 리포트
 - 커버리지 리포트
@@ -633,183 +514,443 @@ FE 레포에서 실행하는 것이 자연스러움
 
 ---
 
-### GitHub Actions CI 설정 명세
+# 💡 CI 설정 명세서
 
-### 파일 위치
-
-`.github/workflows/ci.yml`
-
----
-
-### 1. 트리거 설정
+## 1. 워크플로우 트리거 설정
 
 ```yaml
 name: CI Pipeline
 
 on:
   pull_request:
-    branches: [ main, develop ]
-    types: [ opened, synchronize, reopened ]
+    branches:
+      - develop
+      - main
+    types:
+      - opened
+      - synchronize
 
 ```
 
 | 항목 | 설정값 | 설명 |
 | --- | --- | --- |
-| 트리거 이벤트 | `pull_request` | PR 관련 이벤트에서만 실행 |
-| 대상 브랜치 | `main`, `develop` | 해당 브랜치로의 PR만 CI 실행 |
-| 트리거 타입 | `opened`, `synchronize`, `reopened` | PR 생성, 커밋 푸시, 재오픈 시 실행 |
+| 트리거 이벤트 | `pull_request` | PR 생성 및 업데이트 시 실행 |
+| 대상 브랜치 | `develop`, `main` | 해당 브랜치로의 PR만 CI 실행 |
+| 트리거 타입 | `opened`, `synchronize` | PR 생성 시, 새 커밋 푸시 시 |
 
 ---
 
-### 2. 환경 설정
+## 2. Lint 설정 - stage 1
+
+### Backend (Checkstyle)
 
 ```yaml
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up JDK
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
+- name: Run Checkstyle
+  run: ./gradlew checkstyleMain checkstyleTest
 
 ```
 
 | 항목 | 설정값 | 설명 |
 | --- | --- | --- |
-| 실행 환경 | `ubuntu-latest` | GitHub 제공 최신 Ubuntu 러너 |
-| JDK 버전 | `17` | Spring Boot 3.x 호환 |
-| JDK 배포판 | `temurin` | Eclipse Temurin (무료, 안정적) |
+| 실행 명령 | `./gradlew checkstyleMain checkstyleTest` | 메인/테스트 코드 스타일 검사 |
+| 설정 파일 | `config/checkstyle/checkstyle.xml` | 팀 코딩 컨벤션 정의 |
+| 실패 조건 | 스타일 위반 발견 시 | 빌드 실패 처리 |
+
+### Frontend (ESLint)
+
+```yaml
+- name: Run ESLint
+  run: npm run lint
+
+```
+
+| 항목 | 설정값 | 설명 |
+| --- | --- | --- |
+| 실행 명령 | `npm run lint` | ESLint 실행 |
+| 설정 파일 | `eslint.config.js` | React, TypeScript 규칙 정의 |
+| 실패 조건 | error 레벨 위반 시 | 빌드 실패 처리 |
 
 ---
 
-### 3. Build 단계
+## 3. Build 설정 - stage 2
+
+### Backend
 
 ```yaml
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
+- name: Setup Java
+  uses: actions/setup-java@v4
+  with:
+    java-version: '17'
+    distribution: 'temurin'
 
-      - name: Package
-        run: ./gradlew bootJar --no-daemon
+- name: Cache Gradle
+  uses: actions/cache@v4
+  with:
+    path: |
+      ~/.gradle/caches
+      ~/.gradle/wrapper
+    key: gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+
+- name: Build Backend
+  run: ./gradlew compileJava compileTestJava
+
 ```
 
 | 항목 | 설정값 | 설명 |
 | --- | --- | --- |
-| 캐시 경로 | `~/.gradle/caches`, `~/.gradle/wrapper` | Gradle 의존성 및 래퍼 캐시 |
-| 캐시 키 | `gradle-${{ hashFiles(...) }}` | build.gradle 변경 시 캐시 갱신 |
-| 컴파일 명령 | `compileJava compileTestJava` | 소스 및 테스트 코드 컴파일 |
+| Java 버전 | 17 | LTS 버전 사용 |
+| 캐시 대상 | Gradle caches, wrapper | 빌드 속도 향상 |
+| 실행 명령 | `./gradlew compileJava compileTestJava` | 메인/테스트 코드 컴파일 |
+
+### Frontend
+
+```yaml
+- name: Setup Node
+  uses: actions/setup-node@v4
+  with:
+    node-version: '20'
+    cache: 'npm'
+
+- name: Install Dependencies
+  run: npm ci
+
+- name: Build Frontend
+  run: npm run build
+
+```
+
+| 항목 | 설정값 | 설명 |
+| --- | --- | --- |
+| Node 버전 | 20 | LTS 버전 사용 |
+| 캐시 대상 | npm | 의존성 설치 속도 향상 |
+| 실행 명령 | `npm run build` | TypeScript 컴파일 + Vite 빌드 |
 
 ---
 
-### 4. Test 단계
+## 4. Static Analysis (SpotBugs) 설정 - stage 3
 
 ```yaml
-      - name: Test
-        run: ./gradlew test
+- name: Run SpotBugs
+  run: ./gradlew spotbugsMain
 
-      - name: Verify Coverage
-        run: ./gradlew jacocoTestCoverageVerification
+```
+
+### build.gradle 설정
+
+```groovy
+plugins {
+    id 'com.github.spotbugs' version '6.0.0'
+}
+
+spotbugs {
+    toolVersion = '4.8.0'
+    excludeFilter = file('config/spotbugs/exclude.xml')
+}
+
+spotbugsMain {
+    reports {
+        html.required = true
+        xml.required = true
+    }
+}
+
 ```
 
 | 항목 | 설정값 | 설명 |
 | --- | --- | --- |
-| 테스트 명령 | `./gradlew test` | 전체 단위 테스트 실행 |
-| 커버리지 검증 | `jacocoTestCoverageVerification` | 임계값 미달 시 빌드 실패 |
+| 실행 명령 | `./gradlew spotbugsMain` | 메인 코드 버그 패턴 분석 |
+| 리포트 형식 | HTML, XML | 리뷰어 확인용, CI 파싱용 |
+| 실패 조건 | High 심각도 발견 시 | 빌드 실패 처리 |
 
-**build.gradle 커버리지 설정**
+### SpotBugs 실패 기준
+
+| 심각도 | 카테고리 | 처리 |
+| --- | --- | --- |
+| High | Null 참조, 리소스 누수 | 즉시 빌드 실패 |
+| High | 동시성 문제 | 즉시 빌드 실패 |
+| Medium | 비효율 코드 | 일정 개수 초과 시 빌드 실패 |
+
+---
+
+## 5. Test 설정 - stage 4
+
+### Backend
+
+```yaml
+- name: Run Tests
+  run: ./gradlew test
+
+- name: Verify Coverage
+  run: ./gradlew jacocoTestCoverageVerification
+
+```
+
+### build.gradle 커버리지 설정
 
 ```groovy
 jacocoTestCoverageVerification {
     violationRules {
         rule {
+            element = 'PACKAGE'
+
+            includes = [
+                'com.app.service.filter.*',
+                'com.app.service.settlement.*',
+                'com.app.domain.*'
+            ]
+
             limit {
-                minimum = 0.70  // 70% 이상
+                counter = 'LINE'
+                minimum = 0.90
             }
         }
     }
 }
+
 ```
 
 | 항목 | 설정값 | 설명 |
 | --- | --- | --- |
-| 최소 커버리지 | `0.70` (70%) | 미달 시 CI 실패 |
+| 테스트 명령 | `./gradlew test` | 단위 + 통합 테스트 실행 |
+| 커버리지 검증 | `jacocoTestCoverageVerification` | 핵심 패키지 임계값 검증 |
+| 측정 대상 | `service.filter`, `service.settlement`, `domain` | 핵심 비즈니스 로직 패키지 |
+| 최소 커버리지 | 90% | 핵심 패키지만 높은 기준 적용 |
+
+### Frontend
+
+```yaml
+- name: Run Tests
+  run: npm run test -- --coverage
+
+```
+
+### vitest.config.ts 설정
+
+```tsx
+export default defineConfig({
+  test: {
+    coverage: {
+      provider: 'v8',
+      include: [
+        'src/hooks/**',
+        'src/utils/**',
+        'src/services/**'
+      ],
+      exclude: [
+        'src/components/ui/**',
+        'src/**/*.d.ts'
+      ],
+      thresholds: {
+        'src/hooks/**': { lines: 90 },
+        'src/services/**': { lines: 90 }
+      }
+    }
+  }
+})
+
+```
+
+| 항목 | 설정값 | 설명 |
+| --- | --- | --- |
+| 테스트 명령 | `npm run test -- --coverage` | 테스트 + 커버리지 측정 |
+| 측정 대상 | `hooks`, `utils`, `services` | 핵심 로직 디렉토리 |
+| 측정 제외 | `components/ui`, `.d.ts` | UI 컴포넌트, 타입 정의 제외 |
+| 최소 커버리지 | 90% | 핵심 디렉토리만 높은 기준 적용 |
 
 ---
 
-### 5. Static Analysis 단계
+## 6. Artifact 설정 - stage 5
 
 ```yaml
-      - name: Checkstyle
-        run: ./gradlew checkstyleMain checkstyleTest
+- name: Upload Test Results
+  uses: actions/upload-artifact@v4
+  if: always()
+  with:
+    name: test-results
+    path: |
+      build/reports/tests/
+      coverage/
+    retention-days: 30
+
+- name: Upload Coverage Report
+  uses: actions/upload-artifact@v4
+  if: always()
+  with:
+    name: coverage-report
+    path: |
+      build/reports/jacoco/
+      coverage/lcov-report/
+    retention-days: 30
+
+- name: Upload Analysis Report
+  uses: actions/upload-artifact@v4
+  if: always()
+  with:
+    name: analysis-report
+    path: |
+      build/reports/checkstyle/
+      build/reports/spotbugs/
+    retention-days: 30
 
 ```
 
 | 항목 | 설정값 | 설명 |
 | --- | --- | --- |
-| 검사 대상 | `checkstyleMain`, `checkstyleTest` | 소스 및 테스트 코드 스타일 검사 |
-| 실패 조건 | 규칙 위반 시 | 빌드 실패 처리 |
-
-**build.gradle Checkstyle 설정**
-
-```groovy
-checkstyle {
-    toolVersion = '10.12.0'
-    configFile = file("${rootDir}/config/checkstyle/checkstyle.xml")
-    maxWarnings = 0  // 경고도 허용 안 함
-}
-
-```
-
-| 항목 | 설정값 | 설명 |
-| --- | --- | --- |
-| Checkstyle 버전 | `10.12.0` | 사용할 Checkstyle 버전 |
-| 설정 파일 | `config/checkstyle/checkstyle.xml` | 코딩 컨벤션 규칙 정의 |
-| 최대 경고 | `0` | 경고 발생 시에도 실패 처리 |
+| 업로드 조건 | `if: always()` | 테스트 실패해도 리포트 업로드 |
+| 보관 기간 | 30일 | 2개 버전 주기(4주) 내 참조 가능 |
+| 저장소 | GitHub Actions Artifact | 별도 설정 없이 즉시 사용 |
 
 ---
 
-### 6. Artifact 단계
+## 7. 전체 워크플로우 구조
 
 ```yaml
-      - name: Upload Test Report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-report
-          path: build/reports/tests/test/
-          retention-days: 14
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      # Checkstyle, ESLint 실행
 
-      - name: Upload Coverage Report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-report
-          path: build/reports/jacoco/test/html/
-          retention-days: 14
+  build:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      # Backend 컴파일, Frontend 빌드
 
-      - name: Upload Checkstyle Report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: checkstyle-report
-          path: build/reports/checkstyle/
-          retention-days: 30
+  analysis:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      # SpotBugs 실행
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      # 단위/통합 테스트, 커버리지 검증
+
+  artifact:
+    needs: [analysis, test]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      # 리포트 업로드
 
 ```
 
-## Backend SpringBoot CI
+| 단계 | 의존 관계 | 실패 시 동작 |
+| --- | --- | --- |
+| Lint | 없음 | 후속 단계 중단 |
+| Build | Lint 성공 | 후속 단계 중단 |
+| Analysis | Build 성공 | Artifact 단계는 실행 |
+| Test | Build 성공 | Artifact 단계는 실행 |
+| Artifact | Analysis, Test 완료 | 항상 실행 (리포트 보존) |
+
+---
+
+## 8. 환경 변수 및 시크릿
+
+### 환경 변수
+
+워크플로우 내에서 직접 정의하는 값들입니다.
+
+```yaml
+env:
+  JAVA_VERSION: '17'
+  NODE_VERSION: '20'
+  GRADLE_OPTS: '-Dorg.gradle.daemon=false -Xmx2g'
+
+  # 애플리케이션 설정
+  SPRING_PROFILES_ACTIVE: 'test'
+  APP_PORT: '8080'
+
+  # 테스트 DB 설정
+  TEST_DB_URL: 'jdbc:h2:mem:testdb'
+  TEST_DB_USERNAME: 'sa'
+
+```
+
+| 변수명 | 값 | 용도 |
+| --- | --- | --- |
+| `JAVA_VERSION` | 17 | Java 버전 지정 |
+| `NODE_VERSION` | 20 | Node 버전 지정 |
+| `GRADLE_OPTS` | `-Dorg.gradle.daemon=false -Xmx2g` | Gradle 메모리 설정 |
+| `SPRING_PROFILES_ACTIVE` | test | 테스트 프로파일 활성화 |
+| `APP_PORT` | 8080 | 애플리케이션 포트 |
+| `TEST_DB_URL` | jdbc:h2:mem:testdb | 테스트용 H2 DB 주소 |
+| `TEST_DB_USERNAME` | sa | 테스트용 DB 사용자 |
+
+### 시크릿 관리도구 선택
+
+**GitHub Secrets**는 GitHub에서 제공하는 암호화된 저장소입니다. GitHub Actions와 바로 연동되고 별도 설정 없이 사용할 수 있습니다. 무료이고 로그에 자동으로 마스킹돼서 보안도 괜찮습니다. GitHub에 의존적인 특징이 있습니다.
+
+**AWS Secrets Manager**는 AWS에서 제공하는 관리형 비밀 저장소입니다. 버전 관리가 되고 비밀번호 자동 로테이션 기능이 있습니다. 사용량에 따라 비용이 발생하고 설정이 복잡하다는 특징이 있습니다.
+
+**AWS Parameter Store**는 AWS에서 제공하는 파라미터 저장 서비스입니다. 무료 티어가 있어서 비용 부담을 줄일 수 있습니다. Secrets Manager보다 기능이 적고 자동 로테이션이 안 된다는 특징이 있습니다.
+
+**HashiCorp Vault**는 오픈소스 비밀 관리 도구입니다. 보안이 강력하고 멀티클라우드 환경에서 쓸 수 있습니다. 직접 서버를 운영해야 해서 관리 부담의 특징이 있습니다.
+
+**.env 파일**은 서버에 직접 파일로 저장하는 방식입니다. 가장 단순하지만 보안에 취약하고 여러 서버에서 관리하기 어렵다는 특징이 있습니다.
+
+### *저희 팀은 GitHub를 사용하고 있으며 Github Actions와 바로 연동된다는 특성을 고려하여 Github Secrets를 사용했습니다.
+
+### GitHub Secrets
+
+GitHub Repository Settings → Secrets and variables → Actions에서 설정합니다.
+
+```yaml
+# 워크플로우에서 사용 시
+env:
+  DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+  JWT_SECRET: ${{ secrets.JWT_SECRET }}
+  OAUTH_CLIENT_SECRET: ${{ secrets.OAUTH_CLIENT_SECRET }}
+
+```
+
+| Secret명 | 용도 | 설정 위치 |
+| --- | --- | --- |
+| `DATABASE_PASSWORD` | 테스트 DB 비밀번호 (필요 시) | Repository Secrets |
+| `JWT_SECRET` | JWT 토큰 서명 키 | Repository Secrets |
+| `OAUTH_CLIENT_ID` | 소셜 로그인 Client ID | Repository Secrets |
+| `OAUTH_CLIENT_SECRET` | 소셜 로그인 Client Secret | Repository Secrets |
+| `KAKAO_MAP_API_KEY` | 카카오 지도 API 키 | Repository Secrets |
+| `SLACK_WEBHOOK_URL` | CI 실패 알림용 Slack Webhook | Repository Secrets |
+
+---
+
+## 사용 예시
+
+```yaml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      JAVA_VERSION: '17'
+      SPRING_PROFILES_ACTIVE: 'test'
+    steps:
+      - name: Run Tests
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          OAUTH_CLIENT_SECRET: ${{ secrets.OAUTH_CLIENT_SECRET }}
+        run: ./gradlew test
+
+```
+
+---
+
+## 주의사항
+
+| 구분 | 환경 변수 | GitHub Secrets |
+| --- | --- | --- |
+| 노출 여부 | 로그에 노출 가능 | 로그에 마스킹 처리 |
+| 저장 대상 | 포트, 버전, 프로파일 등 | API 키, 비밀번호, 토큰 등 |
+| 변경 방법 | 워크플로우 파일 수정 | GitHub 설정에서 변경 |
+
+# 💡 ci.yml
+
+---
+
+## Backend SpringBoog CI
 
 ```yaml
 name: BE PR CI Pipeline
@@ -855,7 +996,7 @@ jobs:
         with:
           name: test-report-${{ github.sha }}
           path: build/reports/tests/test/
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload coverage reports
         if: always()
@@ -863,7 +1004,7 @@ jobs:
         with:
           name: coverage-report-${{ github.sha }}
           path: build/reports/jacoco/
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload build artifact (jar)
         if: success()
@@ -871,7 +1012,7 @@ jobs:
         with:
           name: app-jar-${{ github.sha }}
           path: build/libs/*.jar
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload build artifact (jar) - latest
         if: success()
@@ -879,7 +1020,7 @@ jobs:
         with:
           name: artifact-jar-latest
           path: build/libs/*.jar
-          retention-days: 14
+          retention-days: 30
 ```
 
 ## Frontend CI Dev
@@ -932,7 +1073,7 @@ jobs:
             reports/**
             junit.xml
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload build artifact - sha
         if: success()
@@ -943,7 +1084,7 @@ jobs:
             public/**
             package.json
             package-lock.json
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload build artifact - latest
         if: success()
@@ -954,7 +1095,7 @@ jobs:
             public/**
             package.json
             package-lock.json
-          retention-days: 14
+          retention-days: 30
 
 ```
 
@@ -1021,7 +1162,7 @@ jobs:
             reports/**
             junit.xml
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload build artifact - sha
         if: success()
@@ -1032,7 +1173,7 @@ jobs:
             public/**
             package.json
             package-lock.json
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload build artifact - latest
         if: success()
@@ -1043,7 +1184,7 @@ jobs:
             public/**
             package.json
             package-lock.json
-          retention-days: 14
+          retention-days: 30
 ```
 
 ## AI FastAPI CI
@@ -1111,7 +1252,7 @@ jobs:
             reports/**
             test-results/**
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload build artifact (wheel/sdist) - sha
         if: success()
@@ -1119,7 +1260,7 @@ jobs:
         with:
           name: python-dist-${{ github.sha }}
           path: dist/**
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload build artifact (wheel/sdist) - latest
         if: success()
@@ -1127,6 +1268,8 @@ jobs:
         with:
           name: python-dist-latest
           path: dist/**
-          retention-days: 14
+          retention-days: 30
 
 ```
+
+### * 아티팩트 보존 기간을 **30일**로 설정한 이유는 14일 개발 주기(V1, V2, V3)를 고려할 때, **최소 2개 이상의 버전을 안전하게 교차 보존**하기 위함입니다.
