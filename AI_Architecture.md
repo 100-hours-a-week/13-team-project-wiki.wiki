@@ -92,10 +92,18 @@
 6. AI Server → Backend → Client
 - 답변과 citations를 Backend로 반환하고(멀티턴 저장), 최종 응답을 Client에 내려준다.
 
+<br><br>
+
+# OCR 기능
+## 아키텍처 다이어그램
+### [V1]
+<img width="688" height="586" alt="image" src="https://github.com/user-attachments/assets/3e3ffa21-91ed-4add-9b6f-0957f6af7d5b" />
+
+
 
 ## 모듈화 적용 후 새롭게 설계된 서비스 아키텍처 다이어그램
 
-![image.png](attachment:050594ce-58b2-4943-89e4-0abd935b084e:image.png)
+
 
 ## 각 모듈의 책임(Domain)과 기능, 분리 이유
 
