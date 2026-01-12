@@ -70,27 +70,39 @@
 
 # RAG 챗봇
 ## 아키텍처 다이어그램
-<img width="575" height="372" alt="Screenshot 2026-01-12 at 9 37 51 AM" src="https://github.com/user-attachments/assets/5dca92f1-1bd1-4b12-b3f2-e23525b6e477" />
+<img width="711" height="459" alt="image" src="https://github.com/user-attachments/assets/b8868af6-b4c0-4fe9-b1c0-25a406870c2f" />
 
 <br><br>
 
 1. Client → Backend
-- 사용자가 질문을 보내면 Backend가 인증/요청 ID 처리 후 AI Server로 전달
+- 사용자가 질문을 보내면 Backend가 인증·요청ID 처리 후 AI Server(LangChain)로 전달한다.
 
-2. AI Server(Embedding)
-- 질문을 임베딩 API로 보내 query vector를 만든다.
+2. Backend → LangChain RAG Chain
+- 질문, 필터, (멀티턴이면) 대화 컨텍스트를 내부 API로 넘긴다.
 
-3. AI Server(Vector Search)
-- Vector DB에서 query vector + 필터로 topK 문서를 검색해 snippets/payload를 가져온다.
+3. Embeddings 생성
+- LangChain이 질문을 임베딩 API에 보내 query vector를 만든다.
 
-4. AI Server(RDB 보강, 선택)
-- 검색된 restaurant_id로 RDB에서 최신 식당/메뉴/리뷰 등 상세 정보를 조회한다.
+4. Vector 검색
+- query vector + 필터로 Vector DB에서 관련 식당 문서(topK)를 검색한다.
 
-5. AI Server(Prompt → LLM)
-- 질문+근거(snippet/상세정보)로 프롬프트를 만들고 LLM API로 답변을 생성한다.
+5. Rerank
+- 필요하면 검색된 문서를 재정렬해 더 정확한 근거만 남긴다.
 
-6. AI Server → Backend → Client
-- 답변과 citations를 Backend로 반환하고(멀티턴 저장), 최종 응답을 Client에 내려준다.
+6. RDB 보강
+- 검색된 restaurant_id로 RDB에서 최신 메뉴·운영정보 등을 조회한다.
+
+7. Prompt 구성
+- 질문 + 검색 근거(snippet) + 규칙을 합쳐 LLM용 프롬프트를 만든다.
+
+8. LLM 생성
+- LLM API가 근거 기반 답변을 생성한다.
+
+9. Output 파싱
+- JSON 스키마 등으로 답변을 검증·정형화한다.
+
+10. AI Server → Backend → Client
+- 답변과 citations를 Backend로 보내고(멀티턴이면 저장), 최종 응답을 사용자에게 반환한다.
 
 <br><br>
 
