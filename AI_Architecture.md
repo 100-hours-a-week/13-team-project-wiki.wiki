@@ -152,7 +152,6 @@
         (예: `2026-01-06T14:20:00+09:00`)
         
 
----
 
 ### Backend ↔ OCR Service 인터페이스
 
@@ -164,7 +163,6 @@
 - **Authentication**: `X-Internal-Token: <INTERNAL_SHARED_SECRET>`
 - **Content-Type**: `multipart/form-data`
 
----
 
 **Request (multipart/form-data)**
 
@@ -181,7 +179,6 @@
     → 영수증 이미지 파일
     
 
----
 
 **Response (200, application/json)**
 
