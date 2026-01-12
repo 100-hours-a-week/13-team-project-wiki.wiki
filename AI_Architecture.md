@@ -65,3 +65,29 @@
     - `upserted: true/false`
     - `vector_db: "ok" | "failed"`
     - `created_at` (또는 `processed_at`)
+
+<br><br>
+
+# RAG 챗봇
+## 아키텍처 다이어그램
+<img width="575" height="372" alt="Screenshot 2026-01-12 at 9 37 51 AM" src="https://github.com/user-attachments/assets/5dca92f1-1bd1-4b12-b3f2-e23525b6e477" />
+
+<br><br>
+
+1. Client → Backend
+- 사용자가 질문을 보내면 Backend가 인증/요청 ID 처리 후 AI Server로 전달
+
+2. AI Server(Embedding)
+- 질문을 임베딩 API로 보내 query vector를 만든다.
+
+3. AI Server(Vector Search)
+- Vector DB에서 query vector + 필터로 topK 문서를 검색해 snippets/payload를 가져온다.
+
+4. AI Server(RDB 보강, 선택)
+- 검색된 restaurant_id로 RDB에서 최신 식당/메뉴/리뷰 등 상세 정보를 조회한다.
+
+5. AI Server(Prompt → LLM)
+- 질문+근거(snippet/상세정보)로 프롬프트를 만들고 LLM API로 답변을 생성한다.
+
+6. AI Server → Backend → Client
+- 답변과 citations를 Backend로 반환하고(멀티턴 저장), 최종 응답을 Client에 내려준다.
