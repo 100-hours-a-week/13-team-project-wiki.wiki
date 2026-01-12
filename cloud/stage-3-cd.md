@@ -142,7 +142,7 @@ GitHub Actions는
 
 ## 2.1 배포 전략 선택: **Continuous Deployment 채택**
 
-### 1) 결정 사항 (요약)
+### 1) 결정 사항
 
 ### 선택한 전략
 
