@@ -97,11 +97,8 @@
 # OCR 기능
 ## 아키텍처 다이어그램
 ### [V1]
-<img width="688" height="586" alt="image" src="https://github.com/user-attachments/assets/3e3ffa21-91ed-4add-9b6f-0957f6af7d5b" />
 
 
-
-## 모듈화 적용 후 새롭게 설계된 서비스 아키텍처 다이어그램
 
 
 
