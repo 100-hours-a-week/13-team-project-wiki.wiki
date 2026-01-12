@@ -1,3 +1,75 @@
+## 음식점 추천
+<h3>1. 추천 정확도 지표</h3>
+<p><strong>(1) Top-K Hit Rate</strong></p>
+<blockquote>
+<p>실제 선택된 식당이 추천 Top-K 안에 있었는가?</p>
+</blockquote>
+<p><strong>(2) NDCG@K</strong></p>
+<blockquote>
+<p>선택된 식당이 위쪽에 있을수록 점수를 더 주는 지표</p>
+</blockquote>
+<ul>
+<li>순위 품질 반영</li>
+</ul>
+<p><strong>(3) MRR</strong></p>
+<blockquote>
+<p>선택된 식당의 평균 랭크</p>
+</blockquote>
+<ul>
+<li>추천 리스트 상단 품질 점검용</li>
+</ul>
+<h3>2. 합의/충돌 최소화 지표</h3>
+<p><strong>(1) Dislike Exposure Rate</strong></p>
+<blockquote>
+<p>추천 Top-K에 비선호 카테고리 식당이 포함된 비율</p>
+</blockquote>
+<ul>
+<li>낮을수록 좋음</li>
+</ul>
+<p><strong>(2) Group Satisfaction Score</strong></p>
+<blockquote>
+<p>추천 결과가 참여자 전체를 얼마나 만족시키는가</p>
+</blockquote>
+<p>preference_score:</p>
+<ul>
+<li>선호: +1</li>
+<li>중립: 0</li>
+<li>비선호: −1</li>
+</ul>
+<p><strong>(3) Conflict Rate</strong></p>
+<blockquote>
+<p>추천 결과로 합의 실패/재투표 발생 비율</p>
+</blockquote>
+<h3>3. 후보 생성 품질 지표</h3>
+<p><strong>(1) Candidate Recall</strong></p>
+<blockquote>
+<p>실제 선택된 식당이 후보 풀에 포함됐는가</p>
+</blockquote>
+<ul>
+<li>목표 : ≥ 0.9</li>
+</ul>
+<h3>4. 사용자 행동 기반 지표</h3>
+
+지표 | 의미
+-- | --
+Selection Time | 최종 선택까지 걸린 시간
+Re-recommend Rate | “다시 추천” 클릭 비율
+Option Scroll Depth | 몇 개 후보까지 봤는지
+Abandon Rate | 추천 후 이탈
+
+
+<h3>5. 시스템 추론 성능 지표</h3>
+
+구간 | 목표
+-- | --
+후보 생성 | < 200ms
+랭킹 계산 | < 50ms
+전체 추천 | < 300~500ms
+
+
+<!-- notionvc: 18edf1b0-8d96-46ca-9744-caf2204c59c2 -->
+
+<br><br>
 ## 챗봇
 
 ## 1) 기존 챗봇 모델 추론 성능 지표 (Baseline)
