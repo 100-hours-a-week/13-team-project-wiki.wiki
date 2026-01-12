@@ -432,8 +432,10 @@ SpotBugs가 제공하는 많은 규칙 중에서도, “실제 장애로 직결�
 
 ### (1) JaCoCo: "선택과 집중"
 
-- **방식**: 전체 80% 같은 일괄 규제를 폐지하고, `service.filter.*`, `service.settlement.*` 등 버그 발생 시 치명적인 패키지만 90% 이상 측정합니다.
+- **방식**: `service.filter.*`, `service.settlement.*` 등 버그 발생 시 치명적인 패키지만 80% 이상 측정합니다.
 - **이유**: 무의미한 DTO나 설정 파일 테스트를 강제하지 않아 개발 속도를 유지하면서도, 핵심 알고리즘의 리팩토링 안전망은 확보합니다.
+
+$Code\ Coverage\ (\%) = \frac{\text{테스트에 의해 실행된 코드 라인 수}}{\text{전체 소스 코드 라인 수}} \times 100$
 
 ### (2) 모킹: "외부 의존성 격리"
 
@@ -466,7 +468,7 @@ SpotBugs가 제공하는 많은 규칙 중에서도, “실제 장애로 직결�
 
 ---
 
-## Stage 5: Artifact (산출물 저장 단계)
+## Stage 5: Artifact 업로드
 
 ## 목적
 
@@ -497,6 +499,7 @@ CI 리포트(테스트, 커버리지, 정적 분석)는 단기 참조 목적이�
 | 테스트 리포트 업로드 | JUnit XML, Vitest 결과 |
 | 커버리지 리포트 업로드 | JaCoCo HTML, Vitest Coverage |
 | 정적 분석 리포트 업로드 | Checkstyle, ESLint 결과 |
+| 빌드 산출물 업로드 | Spring Boot 실행 가능한 JAR 파일 (`.jar`) |
 
 ## 보관 정책
 
@@ -701,7 +704,7 @@ jacocoTestCoverageVerification {
 
             limit {
                 counter = 'LINE'
-                minimum = 0.90
+                minimum = 0.80
             }
         }
     }
@@ -714,7 +717,7 @@ jacocoTestCoverageVerification {
 | 테스트 명령 | `./gradlew test` | 단위 + 통합 테스트 실행 |
 | 커버리지 검증 | `jacocoTestCoverageVerification` | 핵심 패키지 임계값 검증 |
 | 측정 대상 | `service.filter`, `service.settlement`, `domain` | 핵심 비즈니스 로직 패키지 |
-| 최소 커버리지 | 90% | 핵심 패키지만 높은 기준 적용 |
+| 최소 커버리지 | 80% | 실패 시 타격이 큰 핵심 로직만 설정 |
 
 ### Frontend
 
@@ -741,8 +744,8 @@ export default defineConfig({
         'src/**/*.d.ts'
       ],
       thresholds: {
-        'src/hooks/**': { lines: 90 },
-        'src/services/**': { lines: 90 }
+        'src/hooks/**': { lines: 80 },
+        'src/services/**': { lines: 80 }
       }
     }
   }
@@ -755,7 +758,7 @@ export default defineConfig({
 | 테스트 명령 | `npm run test -- --coverage` | 테스트 + 커버리지 측정 |
 | 측정 대상 | `hooks`, `utils`, `services` | 핵심 로직 디렉토리 |
 | 측정 제외 | `components/ui`, `.d.ts` | UI 컴포넌트, 타입 정의 제외 |
-| 최소 커버리지 | 90% | 핵심 디렉토리만 높은 기준 적용 |
+| 최소 커버리지 | 80% | 핵심 디렉토리만 높은 기준 적용 |
 
 ---
 
@@ -790,6 +793,14 @@ export default defineConfig({
     path: |
       build/reports/checkstyle/
       build/reports/spotbugs/
+    retention-days: 30
+    
+- name: Upload Build Artifact (JAR)
+  uses: actions/upload-artifact@v4
+  if: success() 
+  with:
+    name: executable-jar
+    path: build/libs/*.jar
     retention-days: 30
 
 ```
