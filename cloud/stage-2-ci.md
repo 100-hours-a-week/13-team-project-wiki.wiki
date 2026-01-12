@@ -1090,22 +1090,18 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: build-${{ github.sha }}
-          path: |
-            public/**
-            package.json
-            package-lock.json
+          name: dist-${{ github.sha }}
+          path: dist/**
+          if-no-files-found: error
           retention-days: 30
 
       - name: Upload build artifact - latest
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: build-latest
-          path: |
-            public/**
-            package.json
-            package-lock.json
+          name: dist-latest
+          path: dist/**
+          if-no-files-found: error
           retention-days: 30
 
 ```
