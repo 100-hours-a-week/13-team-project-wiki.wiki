@@ -96,8 +96,8 @@
 
 # OCR 기능
 ## 아키텍처 다이어그램
-### [V1]
-
+### [V2]
+<img width="626" height="361" alt="image" src="https://github.com/user-attachments/assets/a5bbf162-811f-4527-adb6-c2c67bdb98b9" />
 
 
 
@@ -185,6 +185,8 @@
 "created_at":"2026-01-06T14:20:00+09:00"
 }
 }
+
+
 ```
 
 ## 모듈화로 기대되는 효과와 장점
