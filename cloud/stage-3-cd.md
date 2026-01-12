@@ -79,7 +79,7 @@ flowchart TD
 현재 운영은 이미 GitHub에 결합되어 있다.
 
 - 코드 저장소/PR/Secrets/Artifacts가 GitHub에 정착
-- 단일 EC2(t3.small)에서 서비스 운영 자체도 타이트
+- 단일 EC2(t3.small)에서 서비스 운영
 
 이 상황에서 CD 도구가 늘려선 안 되는 것은 “기능 부족”이 아니라 운영 경로와 운영 대상이다.
 
