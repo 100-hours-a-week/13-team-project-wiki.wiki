@@ -1,110 +1,60 @@
 # CD(지속적 배포) 파이프라인 설계
-
 ## 프로젝트 맥락
 
-| 항목          | 내용                                        |
-| ------------- | ------------------------------------------- |
-| 서비스        | 음식점 추천 웹서비스                        |
-| 트래픽        | 점심/저녁 피크, DAU 60명                    |
-| 인프라        | 초기 단계, 단일 서버 예상                   |
+| 항목 | 내용 |
+| --- | --- |
+| 서비스 | 음식점 추천 웹서비스 |
+| 트래픽 | 점심/저녁 피크, DAU 60명 |
+| 인프라 | 초기 단계, 단일 서버 예상 |
 | 핵심 고려사항 | 배포 실패 대비, 장애 전파 방지, 롤백 가능성 |
 
 ---
 
 # 1. CD 파이프라인 흐름도
 
-## 전체 흐름
-
-```
-CI 완료 (Build + Test + Analysis 통과)
-    ↓
-┌─────────────────────────────────────────────────────┐
-│  Stage 1: 아티팩트 준비                              │
-│  - JAR 파일 확보                                     │
-│  - 버전 태깅                                         │
-└─────────────────────────────────────────────────────┘
-    ↓
-┌─────────────────────────────────────────────────────┐
-│  Stage 2: 스테이징 배포                              │
-│  - 스테이징 서버에 자동 배포                          │
-│  - 스모크 테스트 실행                                │
-└─────────────────────────────────────────────────────┘
-    ↓
-    ↓ (스모크 테스트 통과)
-    ↓
-┌─────────────────────────────────────────────────────┐
-│  Stage 3: 운영 배포 승인                             │
-│  - 수동 승인 대기 (Continuous Delivery)              │
-│  - 승인자: 팀 리드 또는 지정된 담당자                  │
-└─────────────────────────────────────────────────────┘
-    ↓
-    ↓ (승인 완료)
-    ↓
-┌─────────────────────────────────────────────────────┐
-│  Stage 4: 운영 배포                                  │
-│  - 현재 버전 백업                                    │
-│  - 새 버전 배포                                      │
-│  - 헬스체크 실행                                     │
-└─────────────────────────────────────────────────────┘
-    ↓
-┌─────────────────────────────────────────────────────┐
-│  Stage 5: 배포 검증                                  │
-│  - 헬스체크 엔드포인트 확인                           │
-│  - 주요 API 응답 확인                                │
-│  - 에러 로그 모니터링                                │
-└─────────────────────────────────────────────────────┘
-    ↓
-    ├─── (검증 성공) → 배포 완료
-    │
-    └─── (검증 실패) → 자동 롤백 → 알림 발송
-
-```
-
-## Mermaid 다이어그램
-
 ```mermaid
 flowchart TD
-    subgraph CI["CI 파이프라인"]
-        A[Build] --> B[Test]
-        B --> C[Analysis]
-        C --> D[Artifact 생성]
+    subgraph CD["CD 파이프라인 (Continuous Deployment)"]
+        
+        subgraph prepare["1. 아티팩트 준비"]
+            A[CI 완료된 Artifact] --> B[아티팩트 다운로드]
+        end
+
+        subgraph backup["2. 서버 백업"]
+            B --> C[기존 파일 백업]
+        end
+
+        subgraph deploy["3. 배포"]
+            C --> D[기존 프로세스 종료]
+            D --> E[새 버전 배포]
+            E --> F[프로세스 시작]
+        end
+
+        subgraph smoke["4. Smoke Test"]
+            F --> G[Health Check]
+            G --> H[핵심 API 테스트]
+            H --> I{테스트 통과?}
+        end
+
+        subgraph success["5-A. 성공"]
+            I -->|성공| J[📢 디스코드 알림: 배포 완료]
+            J --> K[✅ 완료]
+        end
+
+        subgraph failure["5-B. 실패"]
+            I -->|실패| L[🔄 백업으로 롤백]
+            L --> M[프로세스 재시작]
+            M --> N[📢 디스코드 알림: 배포 실패]
+            N --> O[❌ 실패]
+        end
+
     end
 
-    subgraph CD["CD 파이프라인"]
-        D --> E[아티팩트 준비 & 버전 태깅]
-
-        subgraph staging["스테이징 배포"]
-            E --> F[스테이징 서버 배포]
-            F --> G[스모크 테스트]
-        end
-
-        G --> H{테스트 통과?}
-        H -->|실패| I[❌ 파이프라인 중단]
-        H -->|성공| J[🔔 운영 배포 승인 요청]
-
-        subgraph approval["승인 게이트"]
-            J --> K{수동 승인}
-        end
-
-        K -->|거부| L[배포 취소]
-        K -->|승인| M[현재 버전 백업]
-
-        subgraph production["운영 배포"]
-            M --> N[새 버전 배포]
-            N --> O[헬스체크]
-        end
-
-        O --> P{검증 성공?}
-        P -->|실패| Q[🔄 자동 롤백]
-        Q --> R[📢 장애 알림]
-        P -->|성공| S[✅ 배포 완료]
-    end
-
-    style I fill:#f44336,color:#fff
-    style Q fill:#ff9800,color:#fff
-    style R fill:#f44336,color:#fff
-    style S fill:#4CAF50,color:#fff
-
+    style K fill:#4CAF50,color:#fff
+    style J fill:#2196F3,color:#fff
+    style L fill:#ff9800,color:#fff
+    style N fill:#f44336,color:#fff
+    style O fill:#f44336,color:#fff
 ```
 
 ---
@@ -387,10 +337,46 @@ CI 통과 → 자동 스테이징 배포 → 승인 → 자동 운영 배포 →
 
 ### 전체 워크플로우 구성
 
-| 파일     | 역할                    | 트리거              |
-| -------- | ----------------------- | ------------------- |
-| `ci.yml` | 빌드, 테스트, 정적 분석 | PR 생성/업데이트    |
-| `cd.yml` | 스테이징/운영 배포      | main 브랜치 PR 머지 |
+| 파일 | 역할 | 트리거 |
+| --- | --- | --- |
+| `ci.yml` | 빌드, 테스트, 정적 분석, 아티팩트 업로드 | PR 생성/업데이트 (develop, main) |
+| `cd-be.yml` | BE 배포 | main 브랜치 push |
+| `cd-fe.yml` | FE 배포 | main 브랜치 push |
+| `cd-ai.yml` | AI 배포 | main 브랜치 push |
+
+### 배포 전략
+
+단일 서버 환경에서 **중단 배포(Recreate Deployment)** 방식을 사용합니다.
+
+| 항목 | 내용 |
+| --- | --- |
+| 배포 방식 | 중단 배포 (기존 프로세스 종료 → 새 버전 시작) |
+| 배포 시간 | 새벽 시간대 (팀 규칙) |
+| 배포 에러 대응 | Smoke Test 실패 시 자동 롤백 |
+
+### 팀 규칙
+
+| 규칙 | 설명 |
+| --- | --- |
+| 배포 시간 | main 머지는 새벽 시간대에만 (00:00 ~ 06:00) |
+| 긴급 핫픽스 | 트래픽 적은 시간에 진행 |
+| 피크 타임 | 점심/저녁 시간대 배포 금지 |
+
+### 배포 전략 선택 근거
+
+단일 서버 환경에서 중단 배포를 선택한 이유:
+
+**1. 무중단 배포(Blue-Green, Canary)를 선택하지 않은 이유**
+
+무중단 배포는 서버가 2대 이상 필요합니다. 단일 서버에서 포트 스위칭으로 Blue-Green을 구현할 수 있지만, 같은 서버에서 두 개의 애플리케이션이 리소스를 나눠 사용해야 합니다. 트래픽 과부하 시 두 인스턴스 모두 영향을 받아 무중단 배포의 장점이 사라집니다.
+
+**2. Feature Flag를 사용하지 않은 이유**
+
+Feature Flag는 코드 레벨 문제(새 기능 버그)에만 효과가 있습니다. 단일 서버에서 발생하는 주요 장애는 트래픽 과부하로 인한 서버 다운이며, 이 경우 Feature Flag로 대응할 수 없습니다. 또한 새벽 시간대에만 배포하므로 피크 타임에 새 기능을 배포할 일이 없어 Feature Flag의 필요성이 낮습니다.
+
+**3. 중단 배포의 한계 인식**
+
+중단 배포는 배포 중 다운타임이 발생합니다. Smoke Test 중에도 유저가 접근하면 에러를 받을 수 있습니다. 이 한계를 새벽 배포(유저 적음)와 빠른 롤백으로 보완합니다.
 
 ---
 
@@ -398,94 +384,139 @@ CI 통과 → 자동 스테이징 배포 → 승인 → 자동 운영 배포 →
 
 ### Stage 1: 아티팩트 준비
 
-| 항목 | 내용                                   |
-| ---- | -------------------------------------- |
-| 목적 | CI에서 생성된 JAR 파일 확보, 버전 태깅 |
-| 입력 | CI 아티팩트 (JAR 파일)                 |
-| 출력 | 버전 태깅된 JAR 파일                   |
+| 항목 | 내용 |
+| --- | --- |
+| 목적 | CI에서 생성된 빌드 결과물 확보 |
+| 입력 | CI 아티팩트 (BE: JAR, FE: dist, AI: 소스) |
+| 출력 | 배포 준비된 파일 |
 
 ```
 작업 내용:
-1. CI 아티팩트 다운로드
-2. 버전 태깅 (Git SHA 또는 타임스탬프)
-3. 배포 대상 파일 준비
+1. CI 아티팩트 다운로드 (BE, FE)
+   - dawidd6/action-download-artifact 사용
+   - workflow: ci.yml, branch: main
+2. 소스 코드 체크아웃 (AI)
+   - actions/checkout@v4 사용
 
 ```
 
-### Stage 2: 스테이징 배포
+### Stage 2: 서버 백업
 
-| 항목      | 내용                               |
-| --------- | ---------------------------------- |
-| 목적      | 운영 배포 전 사전 검증             |
-| 대상 서버 | 스테이징 서버 (운영과 유사한 환경) |
-| 검증      | 스모크 테스트 실행                 |
-
-```
-작업 내용:
-1. SSH로 스테이징 서버 접속
-2. JAR 파일 전송 (SCP)
-3. 애플리케이션 재시작
-4. 스모크 테스트 실행
-   - 헬스체크 엔드포인트 호출
-   - 주요 API 응답 확인
-
-```
-
-### Stage 3: 운영 배포 승인
-
-| 항목     | 내용                                 |
-| -------- | ------------------------------------ |
-| 목적     | 운영 배포 전 사람의 판단 개입        |
-| 방식     | GitHub Actions Environment 승인 기능 |
-| 승인자   | 지정된 팀원 (최소 1명)               |
-| 타임아웃 | 24시간 (이후 자동 취소)              |
-
-```
-승인 시 확인 사항:
-- 스테이징 테스트 결과 확인
-- 현재 시간이 피크 타임인지 확인
-- 배포 내용(변경 사항) 확인
-
-```
-
-### Stage 4: 운영 배포
-
-| 항목      | 내용                          |
-| --------- | ----------------------------- |
-| 목적      | 실제 운영 서버에 새 버전 배포 |
-| 대상 서버 | 운영 서버                     |
-| 핵심      | 롤백을 위한 백업 필수         |
+| 항목 | 내용 |
+| --- | --- |
+| 목적 | 롤백을 위한 현재 버전 백업 |
+| 백업 위치 | 서버 로컬 (빠른 롤백용) |
+| 보관 | 1개 버전 (직전 버전만, 덮어쓰기) |
 
 ```
 작업 내용:
-1. SSH로 운영 서버 접속
-2. 현재 버전 백업
-   - 현재 JAR 파일을 backup/ 디렉토리로 복사
-   - 파일명에 타임스탬프 추가
-3. 새 버전 JAR 파일 전송 (SCP)
-4. 애플리케이션 재시작
-   - 기존 프로세스 종료
-   - 새 JAR 파일로 시작
+1. SSH로 서버 접속
+2. 현재 실행 중인 파일 백업
+   - BE: /home/ubuntu/app/app.jar → /home/ubuntu/app/backup/app.jar.backup
+   - FE: /var/www/frontend/ → /var/www/frontend-backup/
+   - AI: /home/runpod/app/ → /home/runpod/app-backup/
 
 ```
 
-### Stage 5: 배포 검증
+### 서버 로컬 백업을 선택한 이유
 
-| 항목    | 내용                               |
-| ------- | ---------------------------------- |
-| 목적    | 배포된 버전이 정상 동작하는지 확인 |
-| 실패 시 | 자동 롤백 트리거                   |
+| 백업 위치 | 롤백 속도 | 특징 |
+| --- | --- | --- |
+| 서버 로컬 | cp 명령어로 가능(빠름) | 서버 장애 시 백업도 손실 |
+| GitHub Artifacts | 다운로드 필요(상대적으로 느림) | 서버와 독립적 |
+
+서버 로컬 백업을 선택한 이유:
+
+- 빠른 롤백이 가능합니다 (네트워크 불필요)
+- 서버 장애 시에는 CI 아티팩트에서 재배포하면 됩니다 (CI에서 커밋별 아티팩트 보관 중)
+- 서버 장애는 코드 문제가 아니므로 이전 버전이 아닌 최신 버전으로 재배포합니다
+
+### Stage 3: 파일 전송 및 배포
+
+| 항목 | 내용 |
+| --- | --- |
+| 목적 | 새 버전 파일 서버 전송 및 실행 |
+| 전송 방식 | SCP (BE, FE), rsync (AI) |
+| 실행 | 기존 프로세스 종료 후 신규 실행 |
 
 ```
-검증 항목:
-1. 헬스체크 (최대 5회 재시도, 10초 간격)
+BE 배포:
+1. JAR 파일 전송 (SCP)
+2. 기존 프로세스 종료 (SIGTERM → 30초 대기 → SIGKILL)
+3. 새 JAR 실행
+   - nohup java -jar -Dspring.profiles.active=prod app.jar > logs/app.log 2>&1 &
+4. 10초 대기 (기동 시간)
+
+FE 배포:
+1. 기존 파일 삭제
+2. 새 빌드 파일 전송 (SCP)
+3. Nginx 권한 설정 (www-data:www-data, 755)
+
+AI 배포:
+1. 소스 코드 전송 (rsync --delete)
+2. 기존 프로세스 종료
+3. 가상환경 생성 및 의존성 설치
+   - python -m venv .venv
+   - pip install -r requirements.txt
+4. FastAPI 실행
+   - nohup uvicorn main:app --host 0.0.0.0 --port 8000 > logs/app.log 2>&1 &
+
+```
+
+### Stage 4: Smoke Test
+
+| 항목 | 내용 |
+| --- | --- |
+| 목적 | 배포된 버전이 정상 기동했는지 확인 |
+| 실패 시 | 자동 롤백 트리거 |
+
+```
+BE 검증:
+1. Health Check (최대 10회 재시도, 5초 간격)
    - GET /actuator/health → 200 OK 확인
+2. 핵심 API 검증
+   - GET /api/ping → 200 OK 확인
 
-2. 주요 API 검증
-   - GET /api/restaurants → 응답 확인
+FE 검증:
+1. 메인 페이지 접근 (최대 10회 재시도, 3초 간격)
+   - GET / → 200 OK 확인
+2. HTML 응답 확인
+   - </html> 태그 존재 확인
 
-3. 에러 로그 확인
-   - 최근 1분간 ERROR 로그 발생 여부
+AI 검증:
+1. Health Check (최대 10회 재시도, 5초 간격)
+   - GET /health → 200 OK 확인
+2. 핵심 API 검증
+   - GET /api/ping → 200 OK 확인
+
+```
+
+### Smoke Test의 역할과 한계
+
+중단 배포에서 Smoke Test는 **예방이 아닌 빠른 감지** 역할을 합니다.
+
+| 역할 | 가능 여부 | 설명 |
+| --- | --- | --- |
+| 문제 예방 | 불가능 | 이미 유저에게 노출된 상태 |
+| 빠른 감지 | 가능 | 문제 발생 시 즉시 발견 |
+| 자동 롤백 | 가능 | 발견 즉시 이전 버전으로 복구 |
+
+Smoke Test 중에도 유저가 접근하면 에러를 받을 수 있습니다. 이 한계를 새벽 배포(유저 적음)로 보완합니다.
+
+### Stage 5: 알림 발송
+
+| 항목 | 내용 |
+| --- | --- |
+| 목적 | 배포 결과를 팀에 공유 |
+| 채널 | Discord Webhook |
+
+```
+알림 종류:
+1. 배포 성공
+   - "배포 완료"
+
+2. 배포 실패 (Smoke Test 실패)
+   - "배포 실패 - 롤백 실행됨"
 
 ```
 
@@ -495,60 +526,96 @@ CI 통과 → 자동 스테이징 배포 → 승인 → 자동 운영 배포 →
 
 ### 롤백 트리거 조건
 
-| 조건          | 설명                             |
-| ------------- | -------------------------------- |
-| 헬스체크 실패 | 5회 재시도 후에도 200 OK 아님    |
-| API 검증 실패 | 주요 API 응답 실패               |
-| 수동 트리거   | 운영자가 판단하여 수동 롤백 실행 |
+| 조건 | 롤백 방식 | 자동/수동 |
+| --- | --- | --- |
+| Smoke Test 실패 | 서버 로컬 백업으로 롤백 | 자동 |
+| 운영 중 에러 감지 | 서버 로컬 백업으로 롤백 | 수동 |
+| 서버 장애 | CI 아티팩트로 재배포 | 수동 |
 
-### 롤백 절차
+### 자동 롤백 절차 (Smoke Test 실패 시)
 
 ```
-1. 현재(실패한) 버전 프로세스 종료
-2. 백업된 이전 버전 JAR 파일 복원
+BE 롤백:
+1. 현재(실패한) 프로세스 강제 종료 (SIGKILL)
+2. 백업된 JAR 파일 복원
+   - cp /backup/app.jar.backup /app/app.jar
 3. 이전 버전으로 애플리케이션 시작
-4. 헬스체크로 복원 확인
-5. 알림 발송 (Slack/이메일)
+4. Discord 알림 발송
+
+FE 롤백:
+1. 현재 빌드 파일 삭제
+2. 백업된 빌드 파일 복원
+   - cp -r /frontend-backup/* /frontend/
+3. Nginx 권한 재설정
+4. Discord 알림 발송
+
+AI 롤백:
+1. 현재(실패한) 프로세스 강제 종료
+2. 백업된 앱 폴더 복원
+   - cp -r /app-backup /app
+3. 이전 버전으로 애플리케이션 시작
+4. Discord 알림 발송
+
+```
+
+### 수동 롤백 절차 (운영 중 에러 발생 시)
+
+운영 중 에러 발생 시 수동 롤백을 선택한 이유:
+
+에러 원인이 다양하기 때문입니다. 예를 들어 DB 부하로 인한 에러는 롤백해도 해결되지 않고, 외부 API 장애는 우리 코드 문제가 아닌데도 자동 롤백이 실행될 수 있습니다. 따라서 원인을 파악한 후 롤백 여부를 판단해야 합니다.
+
+```
+방법 1: 서버 로컬 백업 롤백
+1. SSH로 서버 접속
+2. 롤백 스크립트 실행
+   - /home/ubuntu/app/rollback.sh (BE)
+   - /var/www/rollback.sh (FE)
+   - /home/runpod/rollback.sh (AI)
+
+방법 2: CI 아티팩트 재배포 (서버 장애)
+1. GitHub Actions → CI 워크플로우에서 원하는 버전 아티팩트 확인
+2. 새 서버 구성 후 CD 재실행
 
 ```
 
 ### 롤백 목표 시간
 
-| 단계        | 목표 시간 |
-| ----------- | --------- |
-| 장애 감지   | 30초 이내 |
-| 롤백 실행   | 30초 이내 |
-| 서비스 복구 | 1분 이내  |
+| 단계 | 목표 시간 | 목표시간 설정 이유 |
+| --- | --- | --- |
+| 장애 감지 (Smoke Test) | 즉시 (~50초) | JVM 워밍업, DB 커넥션 풀 생성, 모델 가중치 로딩에 필요한 최소 시간(일반적으로 20~40초로 가정)을 기다려주어 **오탐(False Positive)을 방지**하고, 장애 시에는 1분 이내에 신속히 판정하기 위함입니다. |
+| 자동 롤백 실행 | 즉시 (~30초) | 장애 확인 즉시 **안정성이 검증된 백업 JAR**로 교체하고 재기동하는 시간입니다. 배포와 달리 이미 검증된 버전을 실행하므로 불필요한 대기를 줄여 **장애 노출 시간을 최소화**합니다. |
+| 서비스 복구 | 2분 이내 | 사용자는 접속 실패 시 보통 1분 이내에 새로고침을 시도하며, 2분이 넘어가면 서비스를 이탈합니다. 전체 장애 시간을 2분 이내로 통제하여 **서비스 가용성(99.9% 목표)을 확보**합니다. |
 
 ---
 
-## 3.4 모니터링 및 알림
+## 3.4 알림
 
 ### 알림 발송 조건
 
-| 이벤트             | 알림 채널      | 대상    |
-| ------------------ | -------------- | ------- |
-| 스테이징 배포 완료 | Slack          | 팀 채널 |
-| 승인 요청 발생     | Slack + GitHub | 승인자  |
-| 운영 배포 완료     | Slack          | 팀 채널 |
-| 배포 검증 실패     | Slack (긴급)   | 팀 전체 |
-| 롤백 실행됨        | Slack (긴급)   | 팀 전체 |
+| 이벤트 | 알림 채널 | 알림 대표 색상 |
+| --- | --- | --- |
+| 배포 성공 | Discord | 초록 |
+| Smoke Test 실패 | Discord | 빨강 |
+| 에러 감지 (모니터링) | Discord | 빨강 |
 
-### 알림 내용
+### Discord 알림 내용
+
+*팀 내에서 업무 메신저로 Discord를 사용합니다.
 
 ```
-배포 완료 알림:
-- 배포 버전 (Git SHA)
-- 배포 시간
-- 배포자 (승인자)
-- 주요 변경 사항 링크
+배포 성공 알림:
+- 제목: {서비스} 배포 완료
+- 필드:
+  - 브랜치: main
+  - 커밋: {SHA}
 
-롤백 알림:
-- 롤백 원인
-- 실패한 버전
-- 복원된 버전
-- 조치 필요 사항
-
+배포 실패 알림:
+- 제목: {서비스} 배포 실패
+- 설명: 롤백이 실행되었습니다.
+- 필드:
+  - 브랜치: main
+  - 커밋: {SHA}
+  - 로그: [확인하기](링크)
 ```
 
 ---
@@ -557,22 +624,830 @@ CI 통과 → 자동 스테이징 배포 → 승인 → 자동 운영 배포 →
 
 ### 환경 변수
 
-| 변수명             | 용도                | 예시                  |
-| ------------------ | ------------------- | --------------------- |
-| `STAGING_HOST`     | 스테이징 서버 주소  | `staging.example.com` |
-| `PRODUCTION_HOST`  | 운영 서버 주소      | `prod.example.com`    |
-| `DEPLOY_USER`      | 배포용 SSH 사용자   | `deploy`              |
-| `APP_PATH`         | 애플리케이션 경로   | `/app`                |
-| `BACKUP_PATH`      | 백업 디렉토리 경로  | `/app/backup`         |
-| `HEALTH_CHECK_URL` | 헬스체크 엔드포인트 | `/actuator/health`    |
+CD 파이프라인 내부 (yml 파일)에 저장되는 민감하지 않은 값입니다.
+
+| 변수명 | 용도 | 예시 |
+| --- | --- | --- |
+| `JAR_NAME` | JAR 파일명 | `app.jar` |
+| `DEPLOY_PATH` | 배포 경로 | `/home/ubuntu/app` |
+| `BACKUP_PATH` | 백업 경로 | `/home/ubuntu/app/backup` |
+
+### 시크릿 관리 도구 선택
+
+**GitHub Secrets**는 GitHub에서 제공하는 암호화된 저장소입니다. GitHub Actions와 바로 연동되고 별도 설정 없이 사용할 수 있습니다. 무료이고 로그에 자동으로 마스킹돼서 보안도 괜찮습니다. GitHub에 의존적인 특징이 있습니다.
+
+**AWS Secrets Manager**는 AWS에서 제공하는 관리형 비밀 저장소입니다. 버전 관리가 되고 비밀번호 자동 로테이션 기능이 있습니다. 사용량에 따라 비용이 발생하고 설정이 복잡하다는 특징이 있습니다.
+
+**AWS Parameter Store**는 AWS에서 제공하는 파라미터 저장 서비스입니다. 무료 티어가 있어서 비용 부담을 줄일 수 있습니다. Secrets Manager보다 기능이 적고 자동 로테이션이 안 된다는 특징이 있습니다.
+
+**HashiCorp Vault**는 오픈소스 비밀 관리 도구입니다. 보안이 강력하고 멀티클라우드 환경에서 쓸 수 있습니다. 직접 서버를 운영해야 해서 관리 부담의 특징이 있습니다.
+
+**.env 파일**은 서버에 직접 파일로 저장하는 방식입니다. 가장 단순하지만 보안에 취약하고 여러 서버에서 관리하기 어렵다는 특징이 있습니다.
+
+### 저희 팀은 GitHub를 사용하고 있으며 Github Actions와 바로 연동된다는 특성을 고려하여 Github Secrets를 사용했습니다.
 
 ### GitHub Secrets
 
-| Secret명            | 용도                |
-| ------------------- | ------------------- |
-| `SSH_PRIVATE_KEY`   | 서버 접속용 SSH 키  |
-| `SLACK_WEBHOOK_URL` | 알림 발송용 Webhook |
+### BE
+
+| Secret명 | 용도 | 예시 |
+| --- | --- | --- |
+| `EC2_HOST` | EC2 퍼블릭 IP | `13.124.xxx.xxx` |
+| `EC2_USER` | SSH 사용자명 | `ubuntu` |
+| `EC2_SSH_KEY` | SSH 프라이빗 키 | `-----BEGIN RSA...` |
+| `DISCORD_WEBHOOK_URL` | Discord 알림 Webhook | `https://discord.com/api/webhooks/...` |
+
+### FE
+
+| Secret명 | 용도 | 예시 |
+| --- | --- | --- |
+| `EC2_HOST` | EC2 퍼블릭 IP | `13.124.xxx.xxx` |
+| `EC2_USER` | SSH 사용자명 | `ubuntu` |
+| `EC2_SSH_KEY` | SSH 프라이빗 키 | `-----BEGIN RSA...` |
+| `DISCORD_WEBHOOK_URL` | Discord 알림 Webhook | `https://discord.com/api/webhooks/...` |
+
+### AI
+
+| Secret명 | 용도 | 예시 |
+| --- | --- | --- |
+| `RUNPOD_HOST` | RunPod 호스트 | `xxx.runpod.io` |
+| `RUNPOD_USER` | SSH 사용자명 | `root` |
+| `RUNPOD_SSH_KEY` | SSH 프라이빗 키 | `-----BEGIN RSA...` |
+| `RUNPOD_SSH_PORT` | SSH 포트 | `22222` |
+| `DISCORD_WEBHOOK_URL` | Discord 알림 Webhook | `https://discord.com/api/webhooks/...` |
+
+### 서버 디렉토리 구조
+
+### BE (EC2)
+
+```
+/home/ubuntu/app/
+├── app.jar                 # 현재 실행 중인 JAR
+├── backup/
+│   └── app.jar.backup      # 롤백용 백업
+├── logs/
+│   └── app.log             # 애플리케이션 로그
+└── rollback.sh             # 수동 롤백 스크립트
+
+```
+
+### FE (EC2)
+
+```
+/var/www/
+├── frontend/               # 현재 서비스 중인 빌드
+│   ├── index.html
+│   └── assets/
+├── frontend-backup/        # 롤백용 백업
+└── rollback.sh             # 수동 롤백 스크립트
+
+```
+
+### AI (RunPod)
+
+```
+/home/runpod/
+├── app/                    # 현재 실행 중인 앱
+│   ├── main.py
+│   ├── requirements.txt
+│   ├── .venv/
+│   └── logs/
+│       └── app.log
+├── app-backup/             # 롤백용 백업
+└── rollback.sh             # 수동 롤백 스크립트
+
+```
+
+### Smoke Test 설정 값
+
+| 구분 | BE (Spring Boot) | FE (Nginx/SPA) | AI (FastAPI) |
+| --- | --- | --- | --- |
+| 최대 재시도 | 10회 | 10회 | 10회 |
+| 재시도 간격 | 5초 | 3초 | 5초 |
+| 타임아웃 | 10초 | 10초 | 10초 |
+| 총 대기 시간 | 최대 50초 | 최대 30초 | 최대 50초 |
+| Health Check 경로 | `/actuator/health` | `/` | `/health` |
+| API 테스트 경로 | `/api/ping` | `-` | `/api/ping` |
+| 설정 근거 | JVM 기동 및 DB 커넥션 풀 생성 시간(20~40초 예상) 고려 | 정적 파일 서빙으로 기동이 빠름 | 모델 로드 및 Cold Start 가능성 반영 |
+
+### 포트 설정
+
+| 서비스 | 포트 | 용도 |
+| --- | --- | --- |
+| Nginx | 80 | HTTP (FE 정적 파일 서빙) |
+| Nginx | 443 | HTTPS (선택) |
+| Spring Boot | 8080 | BE API |
+| FastAPI | 8000 | AI API |
+| Prometheus | 9090 | 메트릭 수집 |
+| Grafana | 3000 | 대시보드 |
+
+### 수동 롤백 스크립트
+
+### /home/ubuntu/app/rollback.sh (BE)
+
+```bash
+#!/bin/bash
+set -e
+
+APP_JAR="app.jar"
+BACKUP_JAR="backup/app.jar.backup"
+
+echo "롤백 시작..."
+
+# 현재 프로세스 종료
+PID=$(pgrep -f "$APP_JAR" || true)
+if [ -n "$PID" ]; then
+    echo "프로세스 종료 중... (PID: $PID)"
+    kill -9 $PID
+    sleep 2
+fi
+
+# 백업 확인
+if [ ! -f "$BACKUP_JAR" ]; then
+    echo "백업 파일 없음"
+    exit 1
+fi
+
+# 복원
+cp $BACKUP_JAR $APP_JAR
+echo "백업 복원 완료"
+
+# 재시작
+nohup java -jar -Dspring.profiles.active=prod $APP_JAR > logs/app.log 2>&1 &
+sleep 10
+
+# Health Check
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/actuator/health)
+if [ "$HTTP_CODE" = "200" ]; then
+    echo "롤백 성공"
+else
+    echo "롤백 후 Health Check 실패"
+    exit 1
+fi
+
+```
+
+### /var/www/rollback.sh (FE)
+
+```bash
+#!/bin/bash
+set -e
+
+DEPLOY_PATH="/var/www/frontend"
+BACKUP_PATH="/var/www/frontend-backup"
+
+echo "롤백 시작..."
+
+# 백업 확인
+if [ ! -d "$BACKUP_PATH" ] || [ -z "$(ls -A $BACKUP_PATH)" ]; then
+    echo "백업 파일 없음"
+    exit 1
+fi
+
+# 복원
+sudo rm -rf $DEPLOY_PATH/*
+sudo cp -r $BACKUP_PATH/* $DEPLOY_PATH/
+sudo chown -R www-data:www-data $DEPLOY_PATH
+sudo chmod -R 755 $DEPLOY_PATH
+
+echo "롤백 성공"
+
+```
+
+### /home/runpod/rollback.sh (AI)
+
+```bash
+#!/bin/bash
+set -e
+
+DEPLOY_PATH="/home/runpod/app"
+BACKUP_PATH="/home/runpod/app-backup"
+
+echo "롤백 시작..."
+
+# 현재 프로세스 종료
+PID=$(pgrep -f "uvicorn.*main:app" || true)
+if [ -n "$PID" ]; then
+    echo "프로세스 종료 중... (PID: $PID)"
+    kill -9 $PID
+    sleep 2
+fi
+
+# 백업 확인
+if [ ! -d "$BACKUP_PATH" ] || [ -z "$(ls -A $BACKUP_PATH)" ]; then
+    echo "백업 파일 없음"
+    exit 1
+fi
+
+# 복원
+rm -rf $DEPLOY_PATH
+cp -r $BACKUP_PATH $DEPLOY_PATH
+
+# 재시작
+cd $DEPLOY_PATH
+source .venv/bin/activate
+nohup uvicorn main:app --host 0.0.0.0 --port 8000 > logs/app.log 2>&1 &
+sleep 10
+
+# Health Check
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health)
+if [ "$HTTP_CODE" = "200" ]; then
+    echo "롤백 성공"
+else
+    echo "롤백 후 Health Check 실패"
+    exit 1
+fi
+
+```
 
 ---
 
-## 3.6 보안 고려사항
+## 3.6 체크리스트
+
+### 배포 전 체크리스트
+
+- [ ]  GitHub Secrets 설정 완료
+- [ ]  EC2/RunPod SSH 접속 테스트
+- [ ]  서버 디렉토리 구조 생성
+- [ ]  롤백 스크립트 배치 및 실행 권한 부여 (`chmod +x rollback.sh`)
+- [ ]  Nginx 설정 완료 (FE)
+- [ ]  Spring Boot Actuator 설정 (BE)
+- [ ]  Health Check 엔드포인트 구현
+- [ ]  Discord Webhook 생성
+
+### 배포 후 체크리스트
+
+- [ ]  Smoke Test 통과 확인
+- [ ]  Discord 알림 수신 확인
+- [ ]  Grafana 메트릭 확인
+
+---
+
+# 4. cd.yml
+
+### 1) FE-cd.yml
+
+```yaml
+# FE CD Pipeline
+# CD Flow v5: 중단 배포 + Smoke Test + 자동 롤백
+# 팀 규칙: main 머지는 새벽 시간대에만 (00:00 ~ 06:00)
+
+name: FE CD Pipeline
+
+on:
+  push:
+    branches: [main]
+
+env:
+  DEPLOY_PATH: /var/www/frontend
+  BACKUP_PATH: /var/www/frontend-backup
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # ===== Stage 1: 아티팩트 준비 =====
+      - name: Download Build from CI
+        uses: dawidd6/action-download-artifact@v3
+        with:
+          workflow: ci.yml
+          branch: main
+          name: build-latest
+          path: ./artifact
+
+      # ===== SSH 설정 =====
+      - name: Setup SSH Key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.EC2_HOST }} >> ~/.ssh/known_hosts
+
+      # ===== Stage 2: 서버 백업 =====
+      - name: Backup Current Build
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << 'EOF'
+            if [ -d "${{ env.DEPLOY_PATH }}" ] && [ "$(ls -A ${{ env.DEPLOY_PATH }})" ]; then
+              rm -rf ${{ env.BACKUP_PATH }}
+              cp -r ${{ env.DEPLOY_PATH }} ${{ env.BACKUP_PATH }}
+              echo "백업 완료"
+            else
+              echo "백업할 파일 없음 (최초 배포)"
+            fi
+          EOF
+
+      # ===== Stage 3: 파일 전송 및 배포 =====
+      - name: Upload New Build
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} \
+            "sudo rm -rf ${{ env.DEPLOY_PATH }}/* && sudo mkdir -p ${{ env.DEPLOY_PATH }}"
+
+          scp -i ~/.ssh/deploy_key -r \
+            ./artifact/* \
+            ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:${{ env.DEPLOY_PATH }}/
+
+      - name: Set Permissions
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << 'EOF'
+            sudo chown -R www-data:www-data ${{ env.DEPLOY_PATH }}
+            sudo chmod -R 755 ${{ env.DEPLOY_PATH }}
+          EOF
+
+      # ===== Stage 4: Smoke Test =====
+      - name: Smoke Test
+        id: smoke_test
+        run: |
+          MAX_RETRY=10
+          RETRY_INTERVAL=3
+
+          for i in $(seq 1 $MAX_RETRY); do
+            echo "Smoke Test $i/$MAX_RETRY..."
+
+            # 메인 페이지 접근
+            HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+              --max-time 10 \
+              http://${{ secrets.EC2_HOST }} || echo "000")
+
+            if [ "$HTTP_CODE" = "200" ]; then
+              # HTML 응답 확인
+              CONTENT=$(curl -s --max-time 10 http://${{ secrets.EC2_HOST }} || echo "")
+
+              if echo "$CONTENT" | grep -q "</html>"; then
+                echo "Smoke Test 통과"
+                exit 0
+              fi
+            fi
+
+            sleep $RETRY_INTERVAL
+          done
+
+          echo "Smoke Test 실패"
+          exit 1
+
+      # ===== 자동 롤백 (Smoke Test 실패 시) =====
+      - name: Rollback on Failure
+        if: failure() && steps.smoke_test.outcome == 'failure'
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << 'EOF'
+            if [ -d "${{ env.BACKUP_PATH }}" ] && [ "$(ls -A ${{ env.BACKUP_PATH }})" ]; then
+              sudo rm -rf ${{ env.DEPLOY_PATH }}/*
+              sudo cp -r ${{ env.BACKUP_PATH }}/* ${{ env.DEPLOY_PATH }}/
+              sudo chown -R www-data:www-data ${{ env.DEPLOY_PATH }}
+              sudo chmod -R 755 ${{ env.DEPLOY_PATH }}
+              echo "롤백 완료"
+            else
+              echo "백업 파일 없음"
+              exit 1
+            fi
+          EOF
+
+      # ===== Stage 5: 알림 발송 =====
+      - name: Notify Success
+        if: success()
+        run: |
+          curl -H "Content-Type: application/json" \
+            -d '{
+              "embeds": [{
+                "title": "FE 배포 완료",
+                "color": 5763719,
+                "fields": [
+                  {"name": "브랜치", "value": "${{ github.ref_name }}", "inline": true},
+                  {"name": "커밋", "value": "`${{ github.sha }}`", "inline": true}
+                ],
+                "timestamp": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"
+              }]
+            }' \
+            ${{ secrets.DISCORD_WEBHOOK_URL }}
+
+      - name: Notify Failure
+        if: failure()
+        run: |
+          curl -H "Content-Type: application/json" \
+            -d '{
+              "embeds": [{
+                "title": "FE 배포 실패",
+                "description": "롤백이 실행되었습니다.",
+                "color": 15548997,
+                "fields": [
+                  {"name": "브랜치", "value": "${{ github.ref_name }}", "inline": true},
+                  {"name": "커밋", "value": "`${{ github.sha }}`", "inline": true},
+                  {"name": "로그", "value": "[확인하기](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})", "inline": false}
+                ],
+                "timestamp": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"
+              }]
+            }' \
+            ${{ secrets.DISCORD_WEBHOOK_URL }}
+```
+
+### 2) BE-cd.yml
+
+```yaml
+# BE CD Pipeline
+# CD Flow v5: 중단 배포 + Smoke Test + 자동 롤백
+# 팀 규칙: main 머지는 새벽 시간대에만 (00:00 ~ 06:00)
+
+name: BE CD Pipeline
+
+on:
+  push:
+    branches: [main]
+
+env:
+  JAR_NAME: app.jar
+  DEPLOY_PATH: /home/ubuntu/app
+  BACKUP_PATH: /home/ubuntu/app/backup
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # ===== Stage 1: 아티팩트 준비 =====
+      - name: Download JAR from CI
+        uses: dawidd6/action-download-artifact@v3
+        with:
+          workflow: ci.yml
+          branch: main
+          name: artifact-jar-latest
+          path: ./artifact
+
+      # ===== SSH 설정 =====
+      - name: Setup SSH Key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.EC2_HOST }} >> ~/.ssh/known_hosts
+
+      # ===== Stage 2: 서버 백업 =====
+      - name: Backup Current JAR
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << 'EOF'
+            mkdir -p ${{ env.BACKUP_PATH }}
+
+            if [ -f "${{ env.DEPLOY_PATH }}/${{ env.JAR_NAME }}" ]; then
+              cp ${{ env.DEPLOY_PATH }}/${{ env.JAR_NAME }} ${{ env.BACKUP_PATH }}/${{ env.JAR_NAME }}.backup
+              echo "백업 완료"
+            else
+              echo "백업할 JAR 없음 (최초 배포)"
+            fi
+          EOF
+
+      # ===== Stage 3: 파일 전송 및 배포 =====
+      - name: Upload New JAR
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} "mkdir -p ${{ env.DEPLOY_PATH }}"
+          scp -i ~/.ssh/deploy_key \
+            ./artifact/*.jar \
+            ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:${{ env.DEPLOY_PATH }}/${{ env.JAR_NAME }}
+
+      - name: Deploy Application
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << 'EOF'
+            cd ${{ env.DEPLOY_PATH }}
+            mkdir -p logs
+
+            # 기존 프로세스 종료 (SIGTERM → 30초 대기 → SIGKILL)
+            PID=$(pgrep -f "${{ env.JAR_NAME }}" || true)
+            if [ -n "$PID" ]; then
+              echo "프로세스 종료 중... (PID: $PID)"
+              kill -15 $PID
+
+              for i in {1..30}; do
+                if ! ps -p $PID > /dev/null 2>&1; then
+                  echo "정상 종료"
+                  break
+                fi
+                sleep 1
+              done
+
+              if ps -p $PID > /dev/null 2>&1; then
+                kill -9 $PID
+                sleep 2
+              fi
+            fi
+
+            # 새 JAR 실행
+            nohup java -jar \
+              -Dspring.profiles.active=prod \
+              ${{ env.JAR_NAME }} \
+              > logs/app.log 2>&1 &
+
+            sleep 10
+            echo "배포 완료"
+          EOF
+
+      # ===== Stage 4: Smoke Test =====
+      - name: Smoke Test
+        id: smoke_test
+        run: |
+          MAX_RETRY=10
+          RETRY_INTERVAL=5
+
+          for i in $(seq 1 $MAX_RETRY); do
+            echo "Smoke Test $i/$MAX_RETRY..."
+
+            # Health Check
+            HEALTH=$(curl -s -o /dev/null -w "%{http_code}" \
+              --max-time 10 \
+              http://${{ secrets.EC2_HOST }}:8080/actuator/health || echo "000")
+
+            if [ "$HEALTH" = "200" ]; then
+              # API 테스트
+              API=$(curl -s -o /dev/null -w "%{http_code}" \
+                --max-time 10 \
+                http://${{ secrets.EC2_HOST }}:8080/api/ping || echo "000")
+
+              if [ "$API" = "200" ]; then
+                echo "Smoke Test 통과"
+                exit 0
+              fi
+            fi
+
+            sleep $RETRY_INTERVAL
+          done
+
+          echo "Smoke Test 실패"
+          exit 1
+
+      # ===== 자동 롤백 (Smoke Test 실패 시) =====
+      - name: Rollback on Failure
+        if: failure() && steps.smoke_test.outcome == 'failure'
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} << 'EOF'
+            cd ${{ env.DEPLOY_PATH }}
+
+            # 프로세스 강제 종료
+            PID=$(pgrep -f "${{ env.JAR_NAME }}" || true)
+            if [ -n "$PID" ]; then
+              kill -9 $PID
+              sleep 2
+            fi
+
+            # 백업 복원
+            if [ -f "${{ env.BACKUP_PATH }}/${{ env.JAR_NAME }}.backup" ]; then
+              cp ${{ env.BACKUP_PATH }}/${{ env.JAR_NAME }}.backup ${{ env.DEPLOY_PATH }}/${{ env.JAR_NAME }}
+
+              nohup java -jar \
+                -Dspring.profiles.active=prod \
+                ${{ env.JAR_NAME }} \
+                > logs/app.log 2>&1 &
+
+              sleep 10
+              echo "롤백 완료"
+            else
+              echo "백업 파일 없음"
+              exit 1
+            fi
+          EOF
+
+      # ===== Stage 5: 알림 발송 =====
+      - name: Notify Success
+        if: success()
+        run: |
+          curl -H "Content-Type: application/json" \
+            -d '{
+              "embeds": [{
+                "title": "BE 배포 완료",
+                "color": 5763719,
+                "fields": [
+                  {"name": "브랜치", "value": "${{ github.ref_name }}", "inline": true},
+                  {"name": "커밋", "value": "`${{ github.sha }}`", "inline": true}
+                ],
+                "timestamp": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"
+              }]
+            }' \
+            ${{ secrets.DISCORD_WEBHOOK_URL }}
+
+      - name: Notify Failure
+        if: failure()
+        run: |
+          curl -H "Content-Type: application/json" \
+            -d '{
+              "embeds": [{
+                "title": "BE 배포 실패",
+                "description": "롤백이 실행되었습니다.",
+                "color": 15548997,
+                "fields": [
+                  {"name": "브랜치", "value": "${{ github.ref_name }}", "inline": true},
+                  {"name": "커밋", "value": "`${{ github.sha }}`", "inline": true},
+                  {"name": "로그", "value": "[확인하기](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})", "inline": false}
+                ],
+                "timestamp": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"
+              }]
+            }' \
+            ${{ secrets.DISCORD_WEBHOOK_URL }}
+```
+
+### **3) AI-cd.yml**
+
+```yaml
+# AI CD Pipeline
+# CD Flow v5: 중단 배포 + Smoke Test + 자동 롤백
+# 팀 규칙: main 머지는 새벽 시간대에만 (00:00 ~ 06:00)
+# RunPod GPU 인스턴스 대상
+
+name: AI CD Pipeline
+
+on:
+  push:
+    branches: [main]
+
+env:
+  DEPLOY_PATH: /home/runpod/app
+  BACKUP_PATH: /home/runpod/app-backup
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # ===== Stage 1: 아티팩트 준비 =====
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      # ===== SSH 설정 =====
+      - name: Setup SSH Key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.RUNPOD_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p ${{ secrets.RUNPOD_SSH_PORT }} -H ${{ secrets.RUNPOD_HOST }} >> ~/.ssh/known_hosts
+
+      # ===== Stage 2: 서버 백업 =====
+      - name: Backup Current App
+        run: |
+          ssh -i ~/.ssh/deploy_key -p ${{ secrets.RUNPOD_SSH_PORT }} \
+            ${{ secrets.RUNPOD_USER }}@${{ secrets.RUNPOD_HOST }} << 'EOF'
+
+            if [ -d "${{ env.DEPLOY_PATH }}" ] && [ "$(ls -A ${{ env.DEPLOY_PATH }})" ]; then
+              rm -rf ${{ env.BACKUP_PATH }}
+              cp -r ${{ env.DEPLOY_PATH }} ${{ env.BACKUP_PATH }}
+              echo "백업 완료"
+            else
+              mkdir -p ${{ env.DEPLOY_PATH }}
+              echo "백업할 파일 없음 (최초 배포)"
+            fi
+          EOF
+
+      # ===== Stage 3: 파일 전송 및 배포 =====
+      - name: Upload Source Code
+        run: |
+          rsync -avz --delete \
+            -e "ssh -i ~/.ssh/deploy_key -p ${{ secrets.RUNPOD_SSH_PORT }}" \
+            --exclude '.git' \
+            --exclude '__pycache__' \
+            --exclude '.venv' \
+            --exclude '*.pyc' \
+            ./ ${{ secrets.RUNPOD_USER }}@${{ secrets.RUNPOD_HOST }}:${{ env.DEPLOY_PATH }}/
+
+      - name: Deploy Application
+        run: |
+          ssh -i ~/.ssh/deploy_key -p ${{ secrets.RUNPOD_SSH_PORT }} \
+            ${{ secrets.RUNPOD_USER }}@${{ secrets.RUNPOD_HOST }} << 'EOF'
+
+            cd ${{ env.DEPLOY_PATH }}
+            mkdir -p logs
+
+            # 기존 프로세스 종료 (SIGTERM → 30초 대기 → SIGKILL)
+            PID=$(pgrep -f "uvicorn.*main:app" || true)
+            if [ -n "$PID" ]; then
+              echo "프로세스 종료 중... (PID: $PID)"
+              kill -15 $PID
+
+              for i in {1..30}; do
+                if ! ps -p $PID > /dev/null 2>&1; then
+                  echo "정상 종료"
+                  break
+                fi
+                sleep 1
+              done
+
+              if ps -p $PID > /dev/null 2>&1; then
+                kill -9 $PID
+                sleep 2
+              fi
+            fi
+
+            # 가상환경 생성 및 의존성 설치
+            python -m venv .venv
+            source .venv/bin/activate
+            pip install --upgrade pip
+            pip install -r requirements.txt
+
+            # FastAPI 실행
+            nohup .venv/bin/uvicorn main:app \
+              --host 0.0.0.0 \
+              --port 8000 \
+              > logs/app.log 2>&1 &
+
+            sleep 10
+            echo "배포 완료"
+          EOF
+
+      # ===== Stage 4: Smoke Test =====
+      - name: Smoke Test
+        id: smoke_test
+        run: |
+          MAX_RETRY=10
+          RETRY_INTERVAL=5
+
+          for i in $(seq 1 $MAX_RETRY); do
+            echo "Smoke Test $i/$MAX_RETRY..."
+
+            # Health Check
+            HEALTH=$(curl -s -o /dev/null -w "%{http_code}" \
+              --max-time 10 \
+              http://${{ secrets.RUNPOD_HOST }}:8000/health || echo "000")
+
+            if [ "$HEALTH" = "200" ]; then
+              # API 테스트
+              API=$(curl -s -o /dev/null -w "%{http_code}" \
+                --max-time 10 \
+                http://${{ secrets.RUNPOD_HOST }}:8000/api/ping || echo "000")
+
+              if [ "$API" = "200" ]; then
+                echo "Smoke Test 통과"
+                exit 0
+              fi
+            fi
+
+            sleep $RETRY_INTERVAL
+          done
+
+          echo "Smoke Test 실패"
+          exit 1
+
+      # ===== 자동 롤백 (Smoke Test 실패 시) =====
+      - name: Rollback on Failure
+        if: failure() && steps.smoke_test.outcome == 'failure'
+        run: |
+          ssh -i ~/.ssh/deploy_key -p ${{ secrets.RUNPOD_SSH_PORT }} \
+            ${{ secrets.RUNPOD_USER }}@${{ secrets.RUNPOD_HOST }} << 'EOF'
+
+            # 프로세스 강제 종료
+            PID=$(pgrep -f "uvicorn.*main:app" || true)
+            if [ -n "$PID" ]; then
+              kill -9 $PID
+              sleep 2
+            fi
+
+            # 백업 복원
+            if [ -d "${{ env.BACKUP_PATH }}" ] && [ "$(ls -A ${{ env.BACKUP_PATH }})" ]; then
+              rm -rf ${{ env.DEPLOY_PATH }}
+              cp -r ${{ env.BACKUP_PATH }} ${{ env.DEPLOY_PATH }}
+
+              cd ${{ env.DEPLOY_PATH }}
+              source .venv/bin/activate
+
+              nohup .venv/bin/uvicorn main:app \
+                --host 0.0.0.0 \
+                --port 8000 \
+                > logs/app.log 2>&1 &
+
+              sleep 10
+              echo "롤백 완료"
+            else
+              echo "백업 파일 없음"
+              exit 1
+            fi
+          EOF
+
+      # ===== Stage 5: 알림 발송 =====
+      - name: Notify Success
+        if: success()
+        run: |
+          curl -H "Content-Type: application/json" \
+            -d '{
+              "embeds": [{
+                "title": "✅ AI 배포 완료",
+                "color": 5763719,
+                "fields": [
+                  {"name": "브랜치", "value": "${{ github.ref_name }}", "inline": true},
+                  {"name": "커밋", "value": "`${{ github.sha }}`", "inline": true}
+                ],
+                "timestamp": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"
+              }]
+            }' \
+            ${{ secrets.DISCORD_WEBHOOK_URL }}
+
+      - name: Notify Failure
+        if: failure()
+        run: |
+          curl -H "Content-Type: application/json" \
+            -d '{
+              "embeds": [{
+                "title": "AI 배포 실패",
+                "description": "롤백이 실행되었습니다.",
+                "color": 15548997,
+                "fields": [
+                  {"name": "브랜치", "value": "${{ github.ref_name }}", "inline": true},
+                  {"name": "커밋", "value": "`${{ github.sha }}`", "inline": true},
+                  {"name": "로그", "value": "[확인하기](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})", "inline": false}
+                ],
+                "timestamp": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"
+              }]
+            }' \
+            ${{ secrets.DISCORD_WEBHOOK_URL }}
+```
