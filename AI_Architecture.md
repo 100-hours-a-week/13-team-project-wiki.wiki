@@ -108,7 +108,6 @@
 
 # OCR 기능
 ## 아키텍처 다이어그램
-### [V2]
 <img width="626" height="361" alt="image" src="https://github.com/user-attachments/assets/a5bbf162-811f-4527-adb6-c2c67bdb98b9" />
 
 
