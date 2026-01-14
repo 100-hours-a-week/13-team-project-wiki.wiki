@@ -30,7 +30,7 @@
 - **부하 한계치 확장**: VM은 약 120,000 TPS 부근에서 한계에 도달하는 반면, 컨테이너 환경은 **160,000 TPS 이상의 고부하 상황**에서도 안정적인 CPU utilization 곡선을 유지하며 더 많은 요청을 수용합니다.
 - 아래 사진은 container 사용 유무에 따른 CPU 활용율 차이를 보여줌
     
-    ![image.png](attachment:554452fa-f803-4c58-8ce2-0272b71dab1a:image.png)
+    <img width="500" height="225" alt="image" src="https://github.com/user-attachments/assets/3ac4e054-258c-400f-996e-d714b1503336" />
     
 
 ### **1.2.2 낮은 지연 시간 유지 (Latency Mean-Write)**
@@ -41,7 +41,7 @@
 - **부하 전이 차단**: 특정 WAS 컨테이너에 부하가 집중되더라도 `cgroups`를 통한 자원 제한으로 인해 호스트 OS나 다른 컴포넌트의 성능을 저하시키지 않고 개별 서비스의 가용성을 보장합니다.
 - 아래 사진은 container 사용 유무에 따른 지연율 차이를 보여줌
     
-    ![image.png](attachment:bd2e420b-9a88-4b16-a107-efe25290681e:image.png)
+    <img width="500" height="224" alt="image" src="https://github.com/user-attachments/assets/032c93a1-01bd-4045-bfc4-384b58f5ec2f" />
     
 
 ### **1.2.3 환경 일관성 및 신속한 수평 확장 (Scale-out)**
