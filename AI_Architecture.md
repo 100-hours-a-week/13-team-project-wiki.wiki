@@ -70,7 +70,7 @@
 
 # RAG 챗봇
 ## 아키텍처 다이어그램
-<img width="711" height="459" alt="image" src="https://github.com/user-attachments/assets/b8868af6-b4c0-4fe9-b1c0-25a406870c2f" />
+<img width="590" height="326" alt="image" src="https://github.com/user-attachments/assets/f9e1ade3-752b-4d9a-848d-2deb3a999229" />
 
 <br><br>
 
