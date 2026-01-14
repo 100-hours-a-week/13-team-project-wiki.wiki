@@ -70,47 +70,134 @@
 
 # RAG 챗봇
 ## 아키텍처 다이어그램
-<img width="590" height="326" alt="image" src="https://github.com/user-attachments/assets/f9e1ade3-752b-4d9a-848d-2deb3a999229" />
+```mermaid
+flowchart LR
+  C[Client] --> B[Backend]
+  B --> H[Chat API Handler]
+
+  %% Redis
+  subgraph R[Redis]
+    Q[(chat:requests Queue)]
+    RS[(chat:results Store)]
+  end
+
+  %% AI Server
+  subgraph A[AI Server]
+    W[Queue Worker]
+    ORCH[LangChain RAG Orchestrator]
+    EMB[Embeddings]
+    RET[Vector Retriever]
+    RR[Reranker]
+    LLM[LLM]
+    OP[Output Parser]
+  end
+
+  %% Datastores
+  V[(Vector DB)]
+  DB[(RDB)]
+
+  %% Enqueue & 202
+  H -->|enqueue request| Q
+  H -->|set status=queued| RS
+  H -->|202 Accepted + request_id| C
+
+  %% Worker consumes
+  W -->|consume| Q
+  W -->|set status=running| RS
+  W --> ORCH
+
+  %% RAG pipeline
+  ORCH -->|embed query| EMB
+  EMB --> ORCH
+
+  ORCH -->|vector search| RET
+  RET --> V
+  V --> RET
+  RET --> ORCH
+
+  ORCH -->|rerank| RR
+  RR --> ORCH
+
+  ORCH -->|fetch restaurant details| DB
+  DB --> ORCH
+
+  ORCH -->|build prompt| LLM
+  LLM --> OP
+  OP --> ORCH
+
+  %% Save result
+  ORCH -->|status=done + answer| RS
+
+  %% Client polls
+  C -->|GET result| B
+  B --> RS
+  RS --> B
+  B -->|final answer| C
+```
 
 <br><br>
 
-1. Client → Backend
-- 사용자가 질문을 보내면 Backend가 인증·요청ID 처리 후 AI Server(LangChain)로 전달
+### 상태 흐름
 
-2. Backend → LangChain RAG Chain
-- 질문, 필터, (멀티턴이면) 대화 컨텍스트를 내부 API로 넘김
+#### (1) 요청 접수 & 작업 등록
+1. Client → Backend: 질문 전송
 
-3. Embeddings 생성
-- LangChain이 질문을 임베딩 API에 보내 query vector를 만듦
+2. Backend(API Gateway): 인증/권한 체크
 
-4. Vector 검색
-- query vector + 필터로 Vector DB에서 관련 식당 문서(topK)를 검색
+3. Backend(Chat API Handler)
+- request_id 생성
+- 대화 히스토리 참조키(conversation_id) 확보
 
-5. Rerank
-- 필요하면 검색된 문서를 재정렬해 더 정확한 근거만 님김
+4. Backend → Redis 요청 큐(chat:requests)
+- 메시지 enqueue
+- payload 예: {request_id, user_id, conversation_id, query, filters, created_at}
 
-6. RDB 보강
-- 검색된 restaurant_id로 RDB에서 최신 메뉴·운영정보 등을 조회
+5. Backend → Redis 결과 저장소(chat:results)
+- status=queued 저장 (관측/폴링용)
 
-7. Prompt 구성
-- 질문 + 검색 근거(snippet) + 규칙을 합쳐 LLM용 프롬프트를 만듦
+6. Backend → Client: 202 Accepted
+- 응답: {request_id, status="queued", result_url="/api/v1/chat/results/{request_id}"}
 
-8. LLM 생성
-- LLM API가 근거 기반 답변을 생성
+#### (2) AI Worker가 비동기로 처리
+1. AI Worker → Redis 요청 큐: dequeue(consume)
 
-9. Output 파싱
-- JSON 스키마 등으로 답변을 검증·정형화
+2. AI Worker: status=running 업데이트
 
-10. AI Server → Backend → Client
-- 답변과 citations를 Backend로 보내고(멀티턴이면 저장), 최종 응답을 사용자에게 반환
+3. AI Worker 내부 RAG 처리(기존 파이프라인 유지)
+1) query embed
+2) Vector DB 검색(topK + metadata filters)
+3) rerank
+4) restaurant_id 리스트로 RDB에서 최신 운영/메뉴 등 보강 조회
+5) prompt 구성(질문 + 근거 + 규칙)
+6) LLM 생성
+7) Output parse/validate(JSON schema 등)
+
+4. AI Worker → Redis 결과 저장소(chat:results):
+- {status=done, answer, citations, used_doc_ids, latency_ms, token_usage ...}
+- 실패 시 {status=error, error_code, error_message ...}
+
+#### (3) 결과 조회(폴링) 또는 푸시
+1. Client → Backend: GET /chat/results/{request_id} (폴링)
+
+2. Backend → Redis(chat:results): 상태/결과 조회
+
+3. Backend → Client:
+- queued/running이면 진행 상태 반환
+- done이면 최종 답변 반환
+- error이면 에러 반환
+
+4. Backend: done 상태에서 Conversation Store에 turn 저장(질문/답변/citations)
+
+
+
+
+
 
 <br><br>
 
 # OCR 기능
 ## 아키텍처 다이어그램
 <img width="910" height="285" alt="image (3)" src="https://github.com/user-attachments/assets/605a9123-e407-4a11-b34e-a027d859fc3c" />
-
-
 
 <br />
 
