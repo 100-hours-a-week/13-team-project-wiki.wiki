@@ -8,7 +8,9 @@
 - <a href="API">1단계:모델 API 설계</a>
 - <a href="Optimization">2단계:모델 추론 성능 최적화</a>
 - <a href="AI_Architecture">3단계:서비스 아키텍처 모듈화</a>
-- <a href="Pipeline">4단계:파이프라인</a>
+- <a href="Pipeline">5단계:데이터/컨텍스트 보강 설계</a>
+- <a href="Pipeline">6단계:표준화된 도구 통합 및 외부 API 활용 설계</a>
+
 
 <h2>☁️ Cloud</h2>
 
