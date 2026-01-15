@@ -1,118 +1,154 @@
 # 파이프라인
-## 음식점 추천
+## 🍽️ 음식점 추천 시스템
+### 1. 목적
+
+본 시스템은 단순한 거리·리뷰 수 기반 추천이 아니라,
+**“비슷한 모임에서 실제로 만족도가 높았던 선택”**을 학습하여
+모임 상황에 가장 적합한 음식점을 추천하는 것을 목표로 한다.
+
+
+### 2. 전체 구조 요약
+
+본 시스템은 두 단계로 구성된다.
+
+- 오프라인 단계: 데이터를 정리하고 학습 가능한 형태로 저장, ranker 학습
+
+- 온라인 단계: 현재 모임 조건에 맞춰 실시간 추천 생성
+
+
+### 3. 온라인 파이프라인
 ```mermaid
-flowchart TB
+flowchart TD
 
-%% ================= OFFLINE =================
-subgraph OFFLINE["Offline: 데이터 준비 & 학습"]
-  direction TB
+IN["input<br/>모임 조건 입력"]
+CG["candidate_gen<br/>후보 식당 생성"]
+SP["similar_prior<br/>유사 모임 기반 prior"]
+FB["feature_build<br/>후보 feature 생성"]
+RK["ranker<br/>랭킹 계산"]
+OUT["recommendations<br/>최종 추천"]
 
-  subgraph DATA["식당 데이터 정규화"]
-    NP["Naver Place Crawler"] --> RNORM["Restaurant Normalizer"]
-    RNORM --> RDB["Restaurant DB"]
-  end
+IN --> CG
+CG --> FB
+SP --> FB
+FB --> RK
+RK --> OUT
 
-  subgraph MEET["모임 종료 로그"]
-    BE["Backend"] --> LOGS["Meetup Logs"]
-  end
+style SP fill:#0000FF
+style RK fill:#0000FF
+```
+### 1️⃣ 모임 조건 입력
+사용자로부터 다음 정보를 받는다.
 
-  subgraph REVIEW["리뷰 구조화 파이프라인"]
-    LOGS --> GATE["Cost Gate"]
-    GATE --> RULE["Rule Tagger"]
-    GATE --> LLM["LLM Tagger"]
-    RULE --> SREV["Structured Reviews"]
-    LLM --> SREV
-  end
+- 모임 위치 (위도, 경도)
+- 탐색 반경 R
+- 인원 수
+- 시간대 (점심 / 저녁, 평일 / 주말)
+- 카테고리 선호 / 비선호 투표
 
-  subgraph PROFILE["식당 리뷰 프로필"]
-    SREV --> AGG["Aggregator and Smoothing"]
-    AGG --> RPROF["Restaurant Profile Store"]
-  end
+### 2️⃣ 후보 식당 생성
+전체 식당 중에서 이 모임에 적합할 가능성이 있는 식당 후보를 고른다.
 
-  subgraph VECTOR["유사 모임 VectorDB"]
-    LOGS --> ENC["Meetup Context Encoder"]
-    ENC --> VDB["VectorDB"]
-    LOGS --> VDB
-  end
+수행 내용
+1. 반경 R 이내 식당만 필터링
+2. 선호 카테고리 상위 그룹 선택
+3. 거리별 샘플링 (너무 가까운/먼 곳에 쏠리는 것 방지)
+4. 프랜차이즈 중복 제거
 
-  subgraph TRAIN["Ranker 학습"]
-    LOGS --> DS["Training Dataset Builder"]
-    RDB --> DS
-    RPROF --> DS
-    VDB --> DS
-    DS --> LGBM["LightGBM Ranker Train"]
-    LGBM --> MODEL["Model Registry"]
-  end
-end
+→ 약 50개 내외의 후보 식당 목록을 만든다.
 
-%% ================= ONLINE =================
-subgraph ONLINE["Online: 추천 Serving"]
-  direction TB
+### 3️⃣ 유사 모임 기반 보정
+현재 모임과 비슷한 과거 모임을 VectorDB에서 검색한다.
 
-  API["Recommendation API"] --> ORCH["Recommendation Orchestrator"]
+수행 내용
 
-  subgraph CAND["Candidate Generation"]
-    ORCH --> GEO["Geo Filter"]
-    RDB --> GEO
-    GEO --> CAT["Top Categories"]
-    CAT --> SAMPLE["Distance Sampling"]
-    SAMPLE --> CAP["Franchise Cap and Dedup"]
-    CAP --> C300["Candidates 300"]
-  end
+1. 현재 모임을 벡터로 변환
+2. 과거 모임 중 유사한 모임을 KNN으로 검색
+3. 해당 모임들이 실제로 선택하고 만족했던 카테고리(세부 카테고리), 메뉴, 편의시설, 분위기를 확률 분포로 계산
 
-  subgraph SIM["Similar Meetup Prior"]
-    ORCH --> KNN["VectorDB KNN Search"]
-    VDB --> KNN
-    KNN --> PRIOR["Prior Builder"]
-    PRIOR --> MIX["Combine with User Preference"]
-  end
+→ “이런 상황에서는 해당 모임들이 이런 스타일을 선호했다”라는 prior를 생성한다.
 
-  subgraph FEAT["Feature Builder"]
-    C300 --> FGEN["Feature Generator"]
-    RDB --> FGEN
-    RPROF --> FGEN
-    MIX --> FGEN
-    PRIOR --> FGEN
-    FGEN --> C50["Top 50"]
-  end
+### 4️⃣ 후보 Feature 생성
+각 후보에 대해 랭킹 모델이 사용할 수 있는 Feature 만든다.
+포함되는 정보
 
-  subgraph RANK["Ranking"]
-    C50 --> INF["LightGBM Ranker Inference"]
-    MODEL --> INF
-    INF --> RES["Final Ranked Restaurants"]
-  end
+- 거리
+- 리뷰 수
+- 평균 별점
+- 현재 모임이 카테고리 선호와의 일치도
+- 유사 모임에서 선호했던 패턴과의 일치도
+- 리뷰 텍스트 기반 분위기/서비스/리스크(안좋은 리뷰) 정보
 
-  ORCH --> RES
-  RES --> API
-end
+-> 각 식당을 하나의 숫자 벡터로 표현한다.
 
-%% ================= FEEDBACK =================
-RES --> BE
+### 5️⃣ 랭킹 모델
+LightGBM Ranker가 모든 후보 식당을 평가해 이번 모임에서 가장 만족할 확률이 높은 순서로 정렬한다.
+
+단순 인기 순이 아닌
+- 거리
+- 평점
+- 모임 취향
+- 유사 모임 경험
+- 리뷰 내용
+
+을 모두 종합해 판단한다. 
+
+<br>
+
+
+
+### 4. 오프라인 파이프라인
+```mermaid
+flowchart TD
+
+Start["Start"]
+
+RD["restaurant_data<br/>식당 데이터 수집·정규화"]
+ML["meetup_logs<br/>모임 결과 저장"]
+RS["review_structuring<br/>리뷰 구조화"]
+RP["restaurant_profile<br/>식당 프로필 생성"]
+SV["similar_meetup_db<br/>유사 모임 벡터DB"]
+TR["train_ranker<br/>랭킹 모델 학습"]
+
+Start --> RD
+Start --> ML
+ML --> RS
+RS --> RP
+ML --> SV
+RP --> TR
+SV --> TR
+RD --> TR
+
+style RS fill:#0000FF
+style RP fill:#0000FF
+style SV fill:#0000FF
 ```
 
+<br>
 
 ## 챗봇
-### 1. AI 추론 흐름도
+### 1. 파이프라인
 Langchain 기반으로 사용자 질문에 문서 기반으로 신뢰도 높은 응답을 제공합니다.
 ```mermaid
 flowchart LR
-    A[사용자 질문 입력] --> B[인증 및 요청ID 부여<br/>대화 히스토리 로드]
-    B --> C[질문 전처리<br/>상대 날짜/필터 정규화]
-    C --> D[질문 벡터화<br/>Embedding 생성]
-    D --> E[Vector DB 검색<br/>topK + 메타데이터 필터]
-    E --> F{Rerank 필요?}
-    F -- 예 --> G[Reranker로 재정렬<br/>상위 문서만 유지]
-    F -- 아니오 --> H[검색 문서 그대로 사용]
-    G --> I[restaurant_id 추출]
-    H --> I
-    I --> J[RDB 보강 조회<br/>최신 메뉴/운영정보]
-    J --> K[컨텍스트 구성<br/>스니펫 + 규칙 + 출처]
-    K --> L[프롬프트 템플릿 생성]
-    L --> M[LLM 응답 생성<br/>근거 기반 답변]
-    M --> N[Output 파싱/검증<br/>JSON 스키마 정형화]
-    N --> O[답변 + citations 생성]
-    O --> P[실시간 응답 전송]
-    P --> Q[대화 히스토리 저장]
+
+A["User Question<br/>(사용자 질문)"]
+B["Session & History<br/>(인증·대화 히스토리)"]
+C["Query Understanding<br/>(의도·날짜·필터 해석)"]
+D["Document Search<br/>(벡터DB + 필터)"]
+E["Context Build<br/>(근거 문서 정리)"]
+F["LLM Answer<br/>(근거 기반 생성)"]
+G["Validate & Cite<br/>(검증·출처)"]
+H["Response<br/>(최종 응답)"]
+
+A --> B
+B --> C
+C --> D
+D --> E
+E --> F
+F --> G
+G --> H
+H --> B
+
 ```
 
 ### 2. 사용된 도구나 외부 리소스
