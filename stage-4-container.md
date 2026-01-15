@@ -309,6 +309,8 @@ networks:
 
 ----
 
+<img width="691" height="537" alt="image" src="https://github.com/user-attachments/assets/89b4d310-f001-43fd-82f7-33c5b7293fa6" />
+
 ## 멀티 AZ(Multi-Availability Zone)
 
 ### 1. 우리 서비스의 트래픽 구조
