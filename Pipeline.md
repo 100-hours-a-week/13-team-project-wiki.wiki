@@ -125,7 +125,7 @@ flowchart LR
 | 분류 | 도구 | 
 |------------------|------|
 | 문서 검색기  | `EnsembleRetriever`(`BM25Retriever` + `VectorRetriever`) |
-| LLM | `Qwen/Qwen3-8B-AWQ` |  
+| LLM | `Qwen2.5-7B-Instruct-AWQ` |  
 | 임베딩 모델 | `BAAI/bge-m3` |  
 | 벡터DB | Qdrant |  
 | 문서 포맷 | Markdown 섹션을 chunk 문서 | 
