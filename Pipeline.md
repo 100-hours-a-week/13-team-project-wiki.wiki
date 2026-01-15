@@ -181,12 +181,14 @@ flowchart LR
 
 
 
+<br>
 
 ## OCR
 
 ## 멀티스텝 체인/파이프라인 다이어그램
 
-![image.png](attachment:15eae00d-174f-4a08-9bce-fe4c261ae751:image.png)
+<img width="910" height="285" alt="image (3)" src="https://github.com/user-attachments/assets/e3325ab2-5cba-4af5-962d-521d7ba01d6b" />
+
 
 ## 1. Client
 
