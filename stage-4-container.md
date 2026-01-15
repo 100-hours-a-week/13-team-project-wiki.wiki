@@ -48,7 +48,7 @@
 | 컴포넌트 | 컨테이너화 여부 |
 | --- | --- |
 | Spring Boot | 컨테이너화 |
-| Redis | 컨테이너화 |
+| Redis | ElastiCache 사용 |
 | Frontend | S3 + CloudFront 사용 |
 | Database | RDS 사용 |
 | AI | RunPod 사용 |
