@@ -76,7 +76,7 @@ Generated tokens | 263 | 229 | 7B가 더 짧게 답변 생성
 
 
 ### 최종 선택
-✅ Qwen2-4B-Instruct-2507
+✅ 
 
 - RAG 품질 지표 동일
 - 체감 UX에서 우수
