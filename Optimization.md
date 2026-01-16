@@ -216,9 +216,9 @@ Generated tokens | 263 | 229 | 7B가 더 짧게 답변 생성
 ## OCR
 
 ### 1) 모델 추론 성능 지표 (Baseline)
-<img width="631" height="394" alt="6683774e-dc2e-4df8-b336-2ea914603b63" src="https://github.com/user-attachments/assets/30de0223-9e77-4366-b861-2e450f7a7071" />
+<img width="543" height="309" alt="15f3a7eb-e9fa-4792-8164-5f9dcc854211" src="https://github.com/user-attachments/assets/8e160bba-5edc-4134-b8ce-25b1b303d1ac" />
 
-### 테스트 환경
+### 모델 테스트 환경
 
 - **모델**: Qwen3-VL 4B
 - **기능**: 영수증 이미지 입력 → 텍스트/라인아이템 추출(메뉴/수량/단가/금액/총액) → JSON 응답
