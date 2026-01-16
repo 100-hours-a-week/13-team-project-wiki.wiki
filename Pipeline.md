@@ -129,25 +129,48 @@ style SV fill:#0000FF
 ### 1. 파이프라인
 Langchain 기반으로 사용자 질문에 문서 기반으로 신뢰도 높은 응답을 제공합니다.
 ```mermaid
-flowchart LR
+flowchart TD
 
-A["User Question<br/>(사용자 질문)"]
-B["Session & History<br/>(인증·대화 히스토리)"]
-C["Query Understanding<br/>(의도·날짜·필터 해석)"]
-D["Document Search<br/>(벡터DB + 필터)"]
-E["Context Build<br/>(근거 문서 정리)"]
-F["LLM Answer<br/>(근거 기반 생성)"]
-G["Validate & Cite<br/>(검증·출처)"]
-H["Response<br/>(최종 응답)"]
+Start["Start"]
 
-A --> B
-B --> C
-C --> D
-D --> E
-E --> F
-F --> G
-G --> H
-H --> B
+IN["chat_input<br/>사용자 질문 입력"]
+HIS["history_load<br/>대화 히스토리 불러오기"]
+EMB["embed_query<br/>질문 임베딩 생성"]
+RET["retrieve_docs<br/>문서 검색(BM25+Vector)"]
+RR["rerank_docs<br/>문서 재정렬"]
+RDBF["rdb_fetch<br/>식당 최신 정보 조회"]
+PRM["prompt_build<br/>프롬프트 구성"]
+LLM["llm_generate<br/>근거 기반 답변 생성"]
+OUT["final_answer<br/>답변 + 출처"]
+
+VDB["VectorDB<br/>문서 임베딩 저장"]
+DOCS["DocStore<br/>BM25 문서 인덱스"]
+RDB["Restaurant_DB<br/>최신 메뉴·운영정보"]
+MEM["Conversation_Store<br/>in-memory 대화"]
+
+Start --> IN
+IN --> HIS
+MEM --> HIS
+
+HIS --> EMB
+EMB --> RET
+
+RET --> DOCS
+RET --> VDB
+
+RET --> RR
+RR --> RDBF
+RDB --> RDBF
+
+RDBF --> PRM
+PRM --> LLM
+LLM --> OUT
+
+OUT --> MEM
+
+style RET fill:#4f6bed
+style RR fill:#4f6bed
+style PRM fill:#4f6bed
 
 ```
 
@@ -168,6 +191,8 @@ H --> B
 
 
 <br><br>
+
+
 
 ### 임베딩 모델 
 1. 기능 소개
