@@ -192,30 +192,7 @@ style ORCH fill:#4f6bed
 
 <br><br>
 
-### 상태 흐름
-
-### 1. Client
-> 사용자 입/출력 UI를 담당하는 UI 클라이언트
-
-#### 기능
-- 질문 전송, 답변 렌더링
-
-#### 분리 이유
-- UI/UX 변경이 서버/모델 변경과 독립적으로 진행되어야 함
-
-### 2. Backend
-> 외부 트래픽을 받는 서비스 경계
-> 인증/세션/로그 등 운영 정책 담당
-
-#### 기능
-- 인증/인가, rate limit, request id 발급
-- 요청 검증 (입력 포맷/길이/필터)
-- AI Server 호출 및 결과 반환
-
-#### 분리 이유
-- 보안/트래픽 요구사항이 높아 AI 서버와 격리
-
-### 3. Conversation Store (In-memory dict)
+### 1. Conversation Store (In-memory dict)
 > 멀티턴을 위한 단기 대화 기록 저장소
 
 #### 기능
@@ -225,7 +202,7 @@ style ORCH fill:#4f6bed
 #### 분리 이유
 - 멀티턴에서는 정확한 순서의 최근 N턴이 중요함
 
-### 4. LangChain RAG ORchestrator (ORCH)
+### 2. LangChain RAG ORchestrator (ORCH)
 > RAG 전체 흐름을 조율하는 워크플로/오케스트레이션 계층
 
 #### 기능
@@ -237,7 +214,7 @@ style ORCH fill:#4f6bed
 - Retriever/LLM을 분리해 변경 용이하도록 함
 - 구성요소 교체 쉬움
 
-### 5. BM25 Retriever (BM25)
+### 3. BM25 Retriever (BM25)
 > 키워드 기반 검색기
 
 #### 기능 
@@ -248,7 +225,7 @@ style ORCH fill:#4f6bed
 - vector만으로 놓치기 쉬운 정확한 키워드 검색 보완
 - 인덱스/튜닝 방식이 벡터 검색과 다름
 
-### 6. Vector Retriever (VR)
+### 4. Vector Retriever (VR)
 > 의미 기반 검색기
 
 #### 기능
@@ -259,7 +236,7 @@ style ORCH fill:#4f6bed
 - 의미 유사 질문 대응
 - VectorDB 튜닝을 독립적으로 개선 가능
 
-### 7. Ensemble Retriever (BM25 + Vector)
+### 5. Ensemble Retriever (BM25 + Vector)
 > 문서 검색의 Recall을 책임지는 검색 계층
 
 #### 기능
@@ -267,14 +244,14 @@ style ORCH fill:#4f6bed
 - topK 후보 문서 생성
 
 
-### 8. Reranker
+### 6. Reranker
 > 검색된 문서의 Precision을 책임지는 재정렬 계층
 
 #### 기능
 - Ensemble Retriever 결과를 재정렬하고 상위 문서만 유지
 
 
-### 9. LLM
+### 7. LLM
 > 근거로부터 최종 답변 생성
 #### 기능
 - 근거 기반 답변 생성
