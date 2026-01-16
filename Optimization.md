@@ -233,7 +233,6 @@ Generated tokens | 263 | 229 | 7B가 더 짧게 답변 생성
     - 라인아이템 추출 정확도 (메뉴/수량/단가/금액 필드 기준)
     - JSON 파싱 성공률 (Schema validation pass rate)
 
----
 
 ### Baseline 1: AWS T4
 
@@ -250,7 +249,6 @@ Generated tokens | 263 | 229 | 7B가 더 짧게 답변 생성
 - 동시 요청 발생 시 요청 큐가 빠르게 적체되며 **tail latency(p95/p99)** 가 심각하게 악화될 가능성
 - 해당 환경에서는 멀티모달(Vision+Language) 추론을 안정적으로 제공하기 어렵다고 판단
 
----
 
 ### Baseline 2: RunPod L4
 
