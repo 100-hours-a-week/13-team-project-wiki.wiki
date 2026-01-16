@@ -125,123 +125,161 @@ style RK fill:#4f6bed
 ## 아키텍처 다이어그램
 ```mermaid
 flowchart LR
-  C[Client] --> B[Backend]
-  B --> H[Chat API Handler]
 
-  %% Redis
-  subgraph R[Redis]
-    Q[(chat:requests Queue)]
-    RS[(chat:results Store)]
-  end
+C["Client"]
+B["Backend"]
+H["Chat API Handler"]
+M["Conversation Store<br/>In-memory dict"]
 
-  %% AI Server
-  subgraph A[AI Server]
-    W[Queue Worker]
-    ORCH[LangChain RAG Orchestrator]
-    EMB[Embeddings]
-    RET[Vector Retriever]
-    RR[Reranker]
-    LLM[LLM]
-    OP[Output Parser]
-  end
+subgraph A["AI Server"]
+  ORCH["LangChain RAG Orchestrator"]
+  EMB["Embeddings"]
+  VR["Vector Retriever"]
+  BM25["BM25 Retriever"]
+  ENS["Ensemble Retriever<br/>BM25 + Vector"]
+  RR["Reranker"]
+  LLM["LLM"]
+  OP["Output Parser"]
+end
 
-  %% Datastores
-  V[(Vector DB)]
-  DB[(RDB)]
+VDB["Vector DB"]
+DOCS["Document Store<br/>(indexed for BM25)"]
+RDB["RDB"]
 
-  %% Enqueue & 202
-  H -->|enqueue request| Q
-  H -->|set status=queued| RS
-  H -->|202 Accepted + request_id| C
+C --> B
+B --> H
 
-  %% Worker consumes
-  W -->|consume| Q
-  W -->|set status=running| RS
-  W --> ORCH
+H -->|load history| M
+H -->|append user msg| M
+H -->|send request| ORCH
 
-  %% RAG pipeline
-  ORCH -->|embed query| EMB
-  EMB --> ORCH
+ORCH -->|embed query| EMB
+EMB --> ORCH
 
-  ORCH -->|vector search| RET
-  RET --> V
-  V --> RET
-  RET --> ORCH
+ORCH -->|retrieve| ENS
+ENS -->|keyword search| BM25
+BM25 --> DOCS
+DOCS --> BM25
+BM25 --> ENS
 
-  ORCH -->|rerank| RR
-  RR --> ORCH
+ENS -->|semantic search| VR
+VR --> VDB
+VDB --> VR
+VR --> ENS
 
-  ORCH -->|fetch restaurant details| DB
-  DB --> ORCH
+ENS --> ORCH
 
-  ORCH -->|build prompt| LLM
-  LLM --> OP
-  OP --> ORCH
+ORCH -->|rerank docs| RR
+RR --> ORCH
 
-  %% Save result
-  ORCH -->|status=done + answer| RS
+ORCH -->|fetch restaurant data| RDB
+RDB --> ORCH
 
-  %% Client polls
-  C -->|GET result| B
-  B --> RS
-  RS --> B
-  B -->|final answer| C
+ORCH -->|build prompt| LLM
+LLM --> OP
+OP --> ORCH
+
+ORCH -->|final answer| H
+H -->|append assistant msg| M
+H --> B
+B --> C
+
+style ENS fill:#4f6bed
+style RR fill:#4f6bed
+style ORCH fill:#4f6bed
+
 ```
 
 <br><br>
 
 ### 상태 흐름
 
-#### (1) 요청 접수 & 작업 등록
-1. Client → Backend: 질문 전송
+### 1. Client
+> 사용자 입/출력 UI를 담당하는 UI 클라이언트
 
-2. Backend(API Gateway): 인증/권한 체크
+#### 기능
+- 질문 전송, 답변 렌더링
 
-3. Backend(Chat API Handler)
-- request_id 생성
-- 대화 히스토리 참조키(conversation_id) 확보
+#### 분리 이유
+- UI/UX 변경이 서버/모델 변경과 독립적으로 진행되어야 함
 
-4. Backend → Redis 요청 큐(chat:requests)
-- 메시지 enqueue
-- payload 예: {request_id, user_id, conversation_id, query, filters, created_at}
+### 2. Backend
+> 외부 트래픽을 받는 서비스 경계
+> 인증/세션/로그 등 운영 정책 담당
 
-5. Backend → Redis 결과 저장소(chat:results)
-- status=queued 저장 (관측/폴링용)
+#### 기능
+- 인증/인가, rate limit, request id 발급
+- 요청 검증 (입력 포맷/길이/필터)
+- AI Server 호출 및 결과 반환
 
-6. Backend → Client: 202 Accepted
-- 응답: {request_id, status="queued", result_url="/api/v1/chat/results/{request_id}"}
+#### 분리 이유
+- 보안/트래픽 요구사항이 높아 AI 서버와 격리
 
-#### (2) AI Worker가 비동기로 처리
-1. AI Worker → Redis 요청 큐: dequeue(consume)
+### 3. Conversation Store (In-memory dict)
+> 멀티턴을 위한 단기 대화 기록 저장소
 
-2. AI Worker: status=running 업데이트
+#### 기능
+- `dict[session_id] = [messages...]` 형태로 최근 N턴 저장
+- 사용자 메시지 append
 
-3. AI Worker 내부 RAG 처리(기존 파이프라인 유지)
-1) query embed
-2) Vector DB 검색(topK + metadata filters)
-3) rerank
-4) restaurant_id 리스트로 RDB에서 최신 운영/메뉴 등 보강 조회
-5) prompt 구성(질문 + 근거 + 규칙)
-6) LLM 생성
-7) Output parse/validate(JSON schema 등)
+#### 분리 이유
+- 멀티턴에서는 정확한 순서의 최근 N턴이 중요함
 
-4. AI Worker → Redis 결과 저장소(chat:results):
-- {status=done, answer, citations, used_doc_ids, latency_ms, token_usage ...}
-- 실패 시 {status=error, error_code, error_message ...}
+### 4. LangChain RAG ORchestrator (ORCH)
+> RAG 전체 흐름을 조율하는 워크플로/오케스트레이션 계층
 
-#### (3) 결과 조회(폴링) 또는 푸시
-1. Client → Backend: GET /chat/results/{request_id} (폴링)
+#### 기능
+- 입력 정리 (질문 + 히스토리)
+- 검색 -> 재정렬 -> RDB 보강 -> 프롬프트 구성 -> LLM 호출 -> 결과 검증
+- 폴백 처리 (근거 부족 시 "근거에 없어 확인할 수 없어요")
 
-2. Backend → Redis(chat:results): 상태/결과 조회
+#### 분리 이유
+- Retriever/LLM을 분리해 변경 용이하도록 함
+- 구성요소 교체 쉬움
 
-3. Backend → Client:
-- queued/running이면 진행 상태 반환
-- done이면 최종 답변 반환
-- error이면 에러 반환
+### 5. BM25 Retriever (BM25)
+> 키워드 기반 검색기
 
-4. Backend: done 상태에서 Conversation Store에 turn 저장(질문/답변/citations)
+#### 기능 
+- 메뉴명/가격/고유명사와 같이 정확한 토큰 매칭
+- Document Store 기반 검색
+
+#### 분리 이유
+- vector만으로 놓치기 쉬운 정확한 키워드 검색 보완
+- 인덱스/튜닝 방식이 벡터 검색과 다름
+
+### 6. Vector Retriever (VR)
+> 의미 기반 검색기
+
+#### 기능
+- 질문 임베딩을 이용해 Vector DB에서 유사 문서 검색
+- 표현이 달라도 의미가 비슷한 문서 검색
+
+#### 분리 이유
+- 의미 유사 질문 대응
+- VectorDB 튜닝을 독립적으로 개선 가능
+
+### 7. Ensemble Retriever (BM25 + Vector)
+> 문서 검색의 Recall을 책임지는 검색 계층
+
+#### 기능
+- BM23 Retriever 결과 + Vector Retriever 결과 결합
+- topK 후보 문서 생성
 
 
+### 8. Reranker
+> 검색된 문서의 Precision을 책임지는 재정렬 계층
+
+#### 기능
+- Ensemble Retriever 결과를 재정렬하고 상위 문서만 유지
+
+
+### 9. LLM
+> 근거로부터 최종 답변 생성
+#### 기능
+- 근거 기반 답변 생성
+#### 분리 이유
+- 모델 교체와 서빙 최적화를 독립적으로 진행 가능
 
 
 
