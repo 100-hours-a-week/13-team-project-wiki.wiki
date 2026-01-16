@@ -184,10 +184,11 @@ style PRM fill:#4f6bed
 | 분류 | 도구 | 
 |------------------|------|
 | 문서 검색기  | `EnsembleRetriever`(`BM25Retriever` + `VectorRetriever`) |
-| LLM | `Qwen2.5-7B-Instruct-AWQ` |  
+| LLM | `Qwen/Qwen3-4B-Instruct-2507` |  
 | 임베딩 모델 | `BAAI/bge-m3` |  
+| Reranker | `BAAI/bge-reranker-v2-m3` | 
 | 벡터DB | Qdrant |  
-| 문서 포맷 | Markdown 섹션을 chunk 문서 | 
+| 문서 포맷 | Markdown 기반 구조화 chunk 문서 | 
 
 
 <br><br>
