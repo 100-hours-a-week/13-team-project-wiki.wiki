@@ -380,3 +380,7 @@ NAT Gateway 1개 | **월 5만원** |
 | 피크 대응 | 10초 만에 컨테이너 확장 | 83 TPS 처리 가능 |
 | 무중단 배포 | Rolling Update | 피크 시간에도 배포 가능 |
 | 가용성 | Primary-Replica 이중화 | 99.5% 달성 |
+
+## 컨테이너 구조 다이어그램
+
+<img width="1168" height="630" alt="image" src="https://github.com/user-attachments/assets/d0b909f6-831f-485f-8ae4-e243ee14732a" />
