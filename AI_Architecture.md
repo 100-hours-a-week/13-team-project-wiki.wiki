@@ -1,22 +1,123 @@
 # 음식점 추천 기능
 ## 아키텍처 다이어그램
-### [V1]
-<img width="688" height="586" alt="image" src="https://github.com/user-attachments/assets/3e3ffa21-91ed-4add-9b6f-0957f6af7d5b" />
+```mermaid
+flowchart TD
 
-<br><br>
+Start["Start"]
 
-1. **입력(Backend → AI Server)**
-- 모임 정보(시간/인원/위치/선호/스와이프 수)를 JSON으로 전달
-- 내부 API 예: `POST /api/v1/recommendations`
-2. **추론(AI Server 내부)**
-- Candidate Retrieval(반경/영업중) → Rule-based Scoring → Ranking/Top-N
-3. **결과( AI Server → Backend )**
-- `meeting_restaurants_candidates[]`(store_id, distance_m, final_score, rank)를 JSON으로 반환
+IN["meetup_input<br/>모임 조건 입력"]
+CG["candidate_gen<br/>주변 식당 후보 생성"]
+SP["similar_prior<br/>유사 모임 선호 분포"]
+FB["feature_build<br/>후보를 feature로 변환"]
+RK["ranker<br/>랭킹 모델로 점수 계산"]
+OUT["recommendations<br/>최종 추천 목록"]
 
-<br><br>
+RDB["Restaurant_DB<br/>식당 위치, 카테고리, 메뉴"]
+PDB["Profile_Store<br/>리뷰 기반 식당 프로필"]
+VDB["VectorDB<br/>유사 모임 벡터 검색"]
+MR["Model_Registry<br/>랭킹 모델 버전"]
+LOG["meetup_logs<br/>선택, 별점, 리뷰 저장"]
 
-### [V2]
-<img width="742" height="378" alt="image" src="https://github.com/user-attachments/assets/5c3e39bb-a004-4722-9cc4-02c0faf024b9" />
+Start --> IN
+IN --> CG
+RDB --> CG
+
+IN --> SP
+VDB --> SP
+
+CG --> FB
+RDB --> FB
+PDB --> FB
+SP --> FB
+
+FB --> RK
+MR --> RK
+
+RK --> OUT
+OUT --> LOG
+
+style SP fill:#4f6bed
+style FB fill:#4f6bed
+style RK fill:#4f6bed
+
+```
+<br />
+
+## 각 모듈의 책임(Domain)과 기능, 분리 이유
+
+### 1. Recommendation Orchestrator (Serving Orchestrator)
+> 온라인 추천 워크플로
+
+#### 기능
+- candidate -> similar prior -> feature -> ranker 호출 순서/조건 제어
+- 타임아웃/폴백 (유사모임 실패 시 prior 없이 진행 등)
+- observability (단계별 latency, 실패율)
+
+#### 분리 이유
+- 추천 로직을 단일 서비스로 합치면 너무 복잡해짐
+- 각 서브 모듈을 독립 최적화하기 위해 오케스트레이션 분리
+
+### 2. Candidate Generator (후보 생성)
+> 후보 풀 생성
+
+#### 기능
+- Geo filter (반경 내 검색), 카테고리 필터/샘플링
+- 거리 bins 샘플링 (근거리/중거리/원거리 비율) -> 한 곳에 쏠리지 않도록 함
+- 프랜차이즈, 중복 제거
+- 최종 후보 N개 생성
+
+#### 분리 이유
+- 후보 생성은 검색/필터링
+
+### 3. Similar Meetup Prior Service (유사 모임 prior)
+> 이번 모임은 어떤 취향/패턴인지 요약, 유사 모임의 패턴 반영
+
+#### 기능
+- Meetup context embedding → VectorDB kNN 검색
+- 유사모임 가중치 계산: `sim^p * f(rating) * g(sentiment)`
+- prior 생성 : 
+ - `P_sim_cat` : 카테고리 확률
+ - `A_sim` : 편의시설 확률/분포
+ - 'M_sim` : menu tag 분포
+- 입력 선호와 혼합 : `P_final_cat = λ P_input + (1-λ) P_sim_cat`
+
+#### 분리 이유
+- VectorDB, 임베딩, 근접 검색 수행
+
+### 4. Feature Builder (특징 생성)
+> 후보를 평가 가능한 숫자 벡터로 변환
+
+#### 기능
+- 후보별 feature 생성:
+ - 거리/리뷰수/카테고리
+ - 입력 선호/비선호 매칭
+ - prior 매칭(amenities/menu/aspect)
+ - 식당 프로필(별점/감성/리스크) 
+ - feature schema 버저닝, 결측 처리, 정규화
+
+#### 분리 이유
+- 모델의 성능을 좌우하는 핵심 
+- RDB, profile_store 등 여러 데이터 소스를 묶는 조립 과정
+
+### 5. Ranker Service (LightGBM)
+> 후보를 최종 순서로 정렬
+
+#### 기능
+- LightGBM Ranker로 후보 점수화 및 정렬
+- 결과 topN 반환
+
+#### 분리 이유
+- 모델/런타임 최적화
+- 모델 업데이트/롤백 분리 -> 운영 리스크 감소
+
+
+
+
+
+
+
+
+
 
 
 <br><br>
