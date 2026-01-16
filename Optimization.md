@@ -215,7 +215,8 @@ Generated tokens | 263 | 229 | 7B가 더 짧게 답변 생성
 
 ## OCR
 
-### 1) 기존 모델 추론 성능 지표 (Baseline)
+### 1) 모델 추론 성능 지표 (Baseline)
+<img width="631" height="394" alt="6683774e-dc2e-4df8-b336-2ea914603b63" src="https://github.com/user-attachments/assets/30de0223-9e77-4366-b861-2e450f7a7071" />
 
 ### 테스트 환경
 
