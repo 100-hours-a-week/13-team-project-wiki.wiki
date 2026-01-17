@@ -508,9 +508,6 @@ style PRM fill:#4f6bed
 
 ## 3. 의사코드
 
-## 1) Backend: OCR 요청 처리
-
-```
 POST /api/v2/receipt/ocr
   1) JWT 검증 → user_id 식별
   2) 이미지 업로드 → Object Storage 저장 → image_url 생성
