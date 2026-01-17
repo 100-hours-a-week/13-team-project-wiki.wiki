@@ -639,6 +639,5 @@ HTTP | code | 의미
 <ul>
 <li><strong>Backend → OCR 서버</strong>: 이미지 + user_id/request_id 전달, 결과 JSON 수신</li>
 <li><strong>Backend → RDB</strong>: OCR 결과 저장(영수증/정산 도메인 테이블)</li>
-<li><strong>LLM</strong>: 결과 검증 기반 구조화 보정 단계</li>
 </ul>
 <!-- notionvc: 749bfd4d-cbd1-4b02-a796-8a225bd7163f -->
