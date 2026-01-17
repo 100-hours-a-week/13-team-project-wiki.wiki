@@ -225,13 +225,13 @@ Rerank (top20) | 2.48s | 2.65s | 4B가 더 빠름
 
 ---
 
-## 2 OCR 성능 지표 비교 (Qwen3-VL 4B vs Gemma-3-4B Vision, NVIDIA L4 기준)
+## 2. OCR 성능 지표 비교 (Qwen3-VL 4B vs Gemma-3-4B Vision, NVIDIA L4 기준)
 
 <img width="574" height="316" alt="result" src="https://github.com/user-attachments/assets/0735da26-96eb-4ce9-a136-81cfc4ddd27a" />
 
 ※ 본 평가는 다양한 난이도의 영수증 20장으로 구성된 소규모 평가셋을 기반으로 한 비교 실험 결과임
 
-### 1)모델 테스트 환경
+### 1) 모델 테스트 환경
 <ul>
 <li>
 <p><strong>모델</strong>: Qwen3-VL 4B</p>
@@ -255,7 +255,7 @@ Rerank (top20) | 2.48s | 2.65s | 4B가 더 빠름
 </li>
 </ul>
 <hr>
-<h3>2)Baseline 1: AWS T4</h3>
+<h3>2) Baseline 1: AWS T4</h3>
 <p><strong>환경</strong>: AWS GPU T4</p>
 <p><strong>결과(실측)</strong>:</p>
 <p>영수증 1장 처리 <strong>15~20초</strong></p>
@@ -267,7 +267,7 @@ Rerank (top20) | 2.48s | 2.65s | 4B가 더 빠름
 <li>해당 환경에서는 멀티모달(Vision+Language) 추론을 안정적으로 제공하기 어렵다고 판단</li>
 </ul>
 <hr>
-<h3>3)Baseline 2: RunPod L4</h3>
+<h3>3) Baseline 2: RunPod L4</h3>
 <p><strong>환경</strong>: RunPod GPU L4</p>
 <p><strong>결과(관측)</strong>:</p>
 <p>복잡한 영수증 1건 기준 <strong>JSON 응답까지 약 10초</strong></p>
@@ -295,8 +295,8 @@ Rerank (top20) | 2.48s | 2.65s | 4B가 더 빠름
 </li>
 </ul>
 <hr>
-<h3>2. 식별된 성능 병목 요소와 원인 분석</h3>
-<h3>1)관찰된 현상</h3>
+<h3>3. 식별된 성능 병목 요소와 원인 분석</h3>
+<h3>1) 관찰된 현상</h3>
 <ul>
 <li><strong>영수증마다 처리 시간이 크게 달라짐</strong></li>
 <li><strong>복잡한 영수증일수록 시간이 더 소요됨</strong>
@@ -307,7 +307,7 @@ Rerank (top20) | 2.48s | 2.65s | 4B가 더 빠름
 </ul>
 </li>
 </ul>
-<h3>2)병목 요소(추정이 아니라 “서비스에서 흔히 생기는 병목”으로 구조화)</h3>
+<h3>2) 병목 요소(추정이 아니라 “서비스에서 흔히 생기는 병목”으로 구조화)</h3>
 <p><strong>입력 이미지 크기/정보량 과다 → 전처리 + 비전 인코딩 비용 증가</strong></p>
 <ul>
 <li>고해상도 이미지 일수록
@@ -341,8 +341,8 @@ Rerank (top20) | 2.48s | 2.65s | 4B가 더 빠름
 </li>
 </ul>
 <hr>
-<h3>3. 적용할 최적화 기법의 구체적 계획</h3>
-<h3>1)영수증 이미지 전처리: 불필요 정보 제거 + 입력 표준화</h3>
+<h3>4. 적용할 최적화 기법의 구체적 계획</h3>
+<h3>1) 영수증 이미지 전처리: 불필요 정보 제거 + 입력 표준화</h3>
 <ul>
 <li>목표:
 <ul>
@@ -460,8 +460,8 @@ Rerank (top20) | 2.48s | 2.65s | 4B가 더 빠름
 </li>
 </ul>
 <hr>
-<h3>4. 최적화 적용 후 기대 성능 지표</h3>
-<h3>1)기대 성능 지표 요약</h3>
+<h3>5. 최적화 적용 후 기대 성능 지표</h3>
+<h3>1) 기대 성능 지표 요약</h3>
 <ul>
 <li>대상 환경: RunPod GPU L4 기준</li>
 <li>모델: Qwen3-VL 4B</li>
@@ -483,7 +483,7 @@ JSON 파싱 성공률 | 95% | > 99%
 
 
 <hr>
-<h3>2)응답 시간 및 성능 변동성(p95/p99) 개선 기대</h3>
+<h3>2) 응답 시간 및 성능 변동성(p95/p99) 개선 기대</h3>
 <ul>
 <li>입력 이미지 전처리를 통해
 <ul>
@@ -502,7 +502,7 @@ JSON 파싱 성공률 | 95% | > 99%
 <p>“평균은 빠르지만 가끔 매우 느린 시스템”에서</p>
 <p>“대부분의 요청이 예측 가능한 시간 안에 끝나는 시스템”으로의 전환을 의미</p>
 <hr>
-<h3>3)처리량(Throughput) 측면의 기대 효과</h3>
+<h3>3) 처리량(Throughput) 측면의 기대 효과</h3>
 <ul>
 <li>단건 요청 기준 추론 시간이 단축됨에 따라,
 <ul>
@@ -531,7 +531,7 @@ JSON 파싱 성공률 | 95% | > 99%
 </li>
 </ul>
 <hr>
-<h3>4)정확도·안정성 관점의 기대 효과</h3>
+<h3>4) 정확도·안정성 관점의 기대 효과</h3>
 <ul>
 <li>
 <p>결과 검증 및 self-correction 구조를 통해:</p>
