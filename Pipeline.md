@@ -247,7 +247,7 @@ style PRM fill:#4f6bed
 
 ## OCR
 
-## 멀티스텝 체인/파이프라인 다이어그램
+## 1. 멀티스텝 파이프라인 다이어그램
 
 <img width="902" height="483" alt="result2" src="https://github.com/user-attachments/assets/79fbdd78-5cdc-49ff-9a47-87ff11b89dc5" />
 
