@@ -249,7 +249,7 @@ style PRM fill:#4f6bed
 
 ## 멀티스텝 체인/파이프라인 다이어그램
 
-<img width="910" height="285" alt="image (3)" src="https://github.com/user-attachments/assets/e3325ab2-5cba-4af5-962d-521d7ba01d6b" />
+<img width="902" height="483" alt="result2" src="https://github.com/user-attachments/assets/79fbdd78-5cdc-49ff-9a47-87ff11b89dc5" />
 
 
 ## 1. Client
