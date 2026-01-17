@@ -216,8 +216,9 @@ Generated tokens | 263 | 229 | 7B가 더 짧게 답변 생성
 ## OCR
 
 ### OCR 성능 지표 비교 (Qwen3-VL 4B vs Gemma-3-4B Vision, NVIDIA L4 기준)
-<img width="574" height="316" alt="result" src="https://github.com/user-attachments/assets/0735da26-96eb-4ce9-a136-81cfc4ddd27a" />
 
+<img width="574" height="316" alt="result" src="https://github.com/user-attachments/assets/0735da26-96eb-4ce9-a136-81cfc4ddd27a" />
+※ 본 평가는 다양한 난이도의 영수증 20장으로 구성된 소규모 평가셋을 기반으로 한 비교 실험 결과임
 
 ### 모델 테스트 환경
 <ul>
