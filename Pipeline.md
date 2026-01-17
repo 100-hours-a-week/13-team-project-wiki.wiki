@@ -248,8 +248,8 @@ style PRM fill:#4f6bed
 ## OCR
 
 ## 1. 멀티스텝 파이프라인 다이어그램
+<img width="502" height="706" alt="result3" src="https://github.com/user-attachments/assets/6a254d89-e66c-4319-acb5-625f99fb9e93" />
 
-<img width="902" height="483" alt="result2" src="https://github.com/user-attachments/assets/79fbdd78-5cdc-49ff-9a47-87ff11b89dc5" />
 
 
 ## 1). Client
