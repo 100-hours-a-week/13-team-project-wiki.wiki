@@ -225,7 +225,7 @@ Rerank (top20) | 2.48s | 2.65s | 4B가 더 빠름
 
 ---
 
-## 2. OCR 성능 지표 비교 (Qwen3-VL 4B vs Gemma-3-4B Vision, NVIDIA L4 기준)
+## 2. OCR 모델 성능 지표 비교 (Qwen3-VL 4B vs Gemma-3-4B Vision, NVIDIA L4 기준)
 
 <img width="574" height="316" alt="result" src="https://github.com/user-attachments/assets/0735da26-96eb-4ce9-a136-81cfc4ddd27a" />
 
