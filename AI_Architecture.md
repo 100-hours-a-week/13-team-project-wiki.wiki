@@ -265,7 +265,7 @@ style ORCH fill:#4f6bed
 
 # OCR 기능
 ## 아키텍처 다이어그램
-<img width="910" height="285" alt="image (3)" src="https://github.com/user-attachments/assets/605a9123-e407-4a11-b34e-a027d859fc3c" />
+<img width="902" height="483" alt="result2" src="https://github.com/user-attachments/assets/b712dc2c-010f-40a6-b59e-a1609c9d8f43" />
 
 <br />
 
