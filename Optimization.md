@@ -261,7 +261,7 @@ Rerank (top20) | 2.48s | 2.65s | 4B가 더 빠름
 <p>영수증 1장 처리 <strong>15~20초</strong></p>
 <p><strong>해석</strong></p>
 <ul>
-<li>실서비스 목표(p95 3초 수준) 대비 큰 격차 존재</li>
+<li>실서비스 목표 대비 큰 격차 존재</li>
 <li>긴 대기시간으로 인해 사용자 체감 품질 저하 및 이탈 가능성 높음</li>
 <li>동시 요청 발생 시 요청 큐가 빠르게 적체되며 <strong>tail latency(p95/p99)</strong> 가 심각하게 악화될 가능성</li>
 <li>해당 환경에서는 멀티모달(Vision+Language) 추론을 안정적으로 제공하기 어렵다고 판단</li>
