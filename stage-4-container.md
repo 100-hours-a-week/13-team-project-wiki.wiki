@@ -321,6 +321,7 @@ COPY model/ /app/model/
 ### 컨테이너 구조 다이어그램
 
 <img width="1168" height="630" alt="image" src="https://github.com/user-attachments/assets/d0b909f6-831f-485f-8ae4-e243ee14732a" />
+
 ---
 
 # 5. 이미지 관리 방안
