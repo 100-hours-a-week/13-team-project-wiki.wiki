@@ -1,4 +1,4 @@
-# 맛침반 Cloud Wiki
+# MoyeoBab Cloud Wiki
 
 ## 목차
 
@@ -51,9 +51,9 @@
 
 **목표:** 수동으로 생성한 인프라(VPC, EC2, Security Group)를 IaC(Infrastructure as Code)를 활용하여 코드로 변환합니다. 인프라의 버전 관리 및 재현 가능한 환경 구성을 목표로 합니다.
 
-- [VPC 및 서브넷 구성 코드화](./vpc-subnet-iac)
-
 - [IaC 도구 선정 문서화](./iac-tool-selection)
+
+- [VPC 및 서브넷 구성 코드화](./vpc-subnet-iac)
 
 - [EC2 인스턴스 프로비저닝 코드화](./ec2-provision-iac)
 
@@ -66,6 +66,8 @@
 - [dev-core 환경 구성 (EIP, DB EBS 볼륨 분리 관리)](./dev-core-env)
 
 - [EC2 모듈에 EBS 볼륨 연결 기능 추가](./ec2-ebs-attach)
+
+- [Terraform 백엔드 설정](./terraform-backend)
 
 ### [M4] SLI/SLO 설계 문서화 및 CD 검증
 
