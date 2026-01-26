@@ -21,15 +21,13 @@
 
 **목표:** VM(가상머신) 환경에서 애플리케이션을 수동으로 배포하고 실행하는 초기 배포 구조를 구현합니다. 서버 프로비저닝부터 애플리케이션 실행까지 전체 배포 흐름을 경험하고 문서화합니다.
 
+- [VPC 및 서브넷 설정](./vpc-subnet-setup)
+
 - [EC2 인스턴스 생성 및 보안 그룹 설정](./ec2-sg-setup)
 
-- [애플리케이션 의존성 설치 및 환경 구성 완료](./app-dependency-env)
+- [애플리케이션 의존성 설치 및 환경 구성](./app-dependency-env)
 
 - [애플리케이션 정상 실행 및 접속 확인](./app-execution-check)
-
-- [배포 과정 문서화 완료](./deployment-documentation)
-
-- [도메인 확정 및 Nginx SSL 인증서 발급 및 적용 (Let’s Encrypt/Certbot)](./domain-nginx-ssl)
 
 ### [M2] 빅뱅 배포용 CI/CD 파이프라인 구현
 
