@@ -1,6 +1,6 @@
 > 단계: 1단계  
 > 범주: Big Bang 방식 수작업 배포 설계  
-> 허브: [Cloud Wiki](./Cloud-Wiki.md)  
+> 허브: [Cloud Wiki](../Cloud-Wiki.md)  
 > 관련 문서: [인프라 의사결정 상세](#인프라-의사결정-상세), [인스턴스 선정 상세](#인스턴스-선정-상세)
 
 # 1단계: Big Bang 방식 수작업 배포 설계
@@ -295,7 +295,7 @@ echo "서버에서 deploy.sh를 실행하세요."
 **사전 설정 필요**
 
 > 배포 스크립트 실행 전, 서버에 systemd 서비스와 pm2 설정이 완료되어 있어야 합니다.
-> 상세 설정 방법은 [배포 상세 절차 - E. 프로세스 관리 설정](../.github/cloud/docs/step1/reference-deployment-details.md#e-프로세스-관리-설정)을 참고하세요.
+> 상세 설정 방법은 [배포 상세 절차 - E. 프로세스 관리 설정](../../.github/cloud/docs/step1/reference-deployment-details.md#e-프로세스-관리-설정)을 참고하세요.
 
 **스크립트 사용법**
 
@@ -599,7 +599,7 @@ graph TD
 이 과정에서 팀원들이 문제를 마주쳤을 때
 가장 먼저 하는 행동은 검색이다.
 
-<img src="../.github/cloud/images/step1_cloud_reference_compare.png" width="500" alt="step1 클라우드 레퍼런스 비교">
+<img src="../../.github/cloud/images/step1_cloud_reference_compare.png" width="500" alt="step1 클라우드 레퍼런스 비교">
 
 - 출처: StackOverflow Developer Survey Results 2025 Overview
 
@@ -824,24 +824,24 @@ D(커버일수): 비용 분석 표의 "1대 24/7 최대(유효기간 반영)" �
 - 후보 : t3.micro / t3.small / t3.medium / t3.large
 - 목적 : “최소 스펙”을 찾기 위해 한 단계씩 올리며 한계점을 확인
 - t3.micro
-  ![image.png](../.github/cloud/images/step1_idle_t3_micro.png)
+  ![image.png](../../.github/cloud/images/step1_idle_t3_micro.png)
 - t3.small
-  ![image.png](../.github/cloud/images/step1_idle_t3_small.png)
+  ![image.png](../../.github/cloud/images/step1_idle_t3_small.png)
 - t3.medium
-  ![image.png](../.github/cloud/images/step1_idle_t3_medium.png)
+  ![image.png](../../.github/cloud/images/step1_idle_t3_medium.png)
 - t3.large
-  ![image.png](../.github/cloud/images/step1_idle_t3_large.png)
+  ![image.png](../../.github/cloud/images/step1_idle_t3_large.png)
 
 ### 부하 테스트
 
 - t3.micro
-  ![image.png](../.github/cloud/images/step1_peak_t3_micro.png)
+  ![image.png](../../.github/cloud/images/step1_peak_t3_micro.png)
 - t3.small
-  ![image.png](../.github/cloud/images/step1_peak_t3_small.png)
+  ![image.png](../../.github/cloud/images/step1_peak_t3_small.png)
 - t3.medium
-  ![image.png](../.github/cloud/images/step1_peak_t3_medium.png)
+  ![image.png](../../.github/cloud/images/step1_peak_t3_medium.png)
 - t3.large
-  ![image.png](../.github/cloud/images/step1_peak_t3_large.png)
+  ![image.png](../../.github/cloud/images/step1_peak_t3_large.png)
 
 ---
 
@@ -895,7 +895,7 @@ D(커버일수): 비용 분석 표의 "1대 24/7 최대(유효기간 반영)" �
 
 ### 3) 테스트 방법(관측 지표)
 
-![image.png](../.github/cloud/images/instance/1.png)
+![image.png](../../.github/cloud/images/instance/1.png)
 
 - Idle 상태에서 `total/free/used/available` 메모리 여유 확인
 - 피크 부하(40 VU) 조건에서 CPU/메모리 변화량 확인
@@ -907,7 +907,7 @@ D(커버일수): 비용 분석 표의 "1대 24/7 최대(유효기간 반영)" �
 ### 4-1. t3.medium (2 vCPU / 4 GiB)
 
 - application build
-  ![image.png](../.github/cloud/images/instance/2.png)
+  ![image.png](../../.github/cloud/images/instance/2.png)
   - build
     - cpu 사용량: 약 99.3% (96.3 us + 3.0 sy)
     - mem total(MiB) : 3837.0
@@ -916,7 +916,7 @@ D(커버일수): 비용 분석 표의 "1대 24/7 최대(유효기간 반영)" �
     - mem buff/cache(MiB) : 968.0
     - mem avail(MiB) : 2451.5
 - idle
-  ![image.png](../.github/cloud/images/instance/3.png)
+  ![image.png](../../.github/cloud/images/instance/3.png)
   - idle
     - cpu 사용량: 약 0.4% (0.2 us + 0.2 sy)
     - mem total(MiB) : 3837.0
@@ -925,7 +925,7 @@ D(커버일수): 비용 분석 표의 "1대 24/7 최대(유효기간 반영)" �
     - mem buff/cache(MiB) : 803.0
     - mem avail(MiB) : 2554.1
 - 빌드/기동 및 피크 부하 테스트 정상 수행
-  ![image.png](../.github/cloud/images/instance/4.png)
+  ![image.png](../../.github/cloud/images/instance/4.png)
   - test
     - cpu 사용량: 약 31.6% (26.8 us + 3.8 sy)
     - mem total(MiB) : 3837.0
@@ -940,7 +940,7 @@ D(커버일수): 비용 분석 표의 "1대 24/7 최대(유효기간 반영)" �
 ### 4-2. t3.small (2 vCPU / 2 GiB) 최종 선택
 
 - application build
-  ![image.png](../.github/cloud/images/instance/5.png)
+  ![image.png](../../.github/cloud/images/instance/5.png)
   - build
     - cpu 사용량: 약 78.5% (75.5 us + 3.0 sy)
     - mem total(MiB) : 1910.7
@@ -949,7 +949,7 @@ D(커버일수): 비용 분석 표의 "1대 24/7 최대(유효기간 반영)" �
     - mem buff/cache(MiB) : 543.8
     - mem avail(MiB) : 728.4
 - idle
-  ![image.png](../.github/cloud/images/instance/6.png)
+  ![image.png](../../.github/cloud/images/instance/6.png)
   - idle
     - cpu 사용량: 약 0.4% (0.2 us + 0.2 sy)
     - mem total(MiB) : 1910.7
@@ -958,7 +958,7 @@ D(커버일수): 비용 분석 표의 "1대 24/7 최대(유효기간 반영)" �
     - mem buff/cache(MiB) : 702.8
     - mem avail(MiB) : 736.0
 - 빌드/기동 및 피크 부하 테스트 정상 수행
-  ![image.png](../.github/cloud/images/instance/7.png)
+  ![image.png](../../.github/cloud/images/instance/7.png)
   - test
     - cpu 사용량: 약 40.5% (35.9 us + 4.6 sy)
     - mem total(MiB) : 1910.7
@@ -973,8 +973,8 @@ D(커버일수): 비용 분석 표의 "1대 24/7 최대(유효기간 반영)" �
 ### 4-3. t3.micro (2 vCPU / 1 GiB) 제외
 
 - 빌드 단계에서 실패
-  ![image.png](../.github/cloud/images/instance/8.png)
-  ![image.png](../.github/cloud/images/instance/9.png)
+  ![image.png](../../.github/cloud/images/instance/8.png)
+  ![image.png](../../.github/cloud/images/instance/9.png)
 - 단순 성능 이슈가 아니라 “배포/운영 자체가 불가능”한 상태
   → 후보에서 제외
 
