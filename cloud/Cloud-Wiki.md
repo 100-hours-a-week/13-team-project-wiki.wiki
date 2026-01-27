@@ -81,15 +81,13 @@
 
 **목표:** 배포 실패 또는 장애 상황에서 빠르게 이전 버전으로 복구할 수 있는 수동 롤백 프로세스를 정립하고, 장애 발생 시 팀에게 알림을 전달하는 시스템을 구축합니다.
 
-- [수동 롤백 시나리오 정의 (언제, 누가, 어떻게)](./manual-rollback-scenario)
-
-- [수동 롤백 스크립트 또는 절차서 작성](./manual-rollback-procedure)
-
-- [롤백 테스트 수행 및 검증](./rollback-test-verification)
-
 - [장애 감지 기준 정의 (어떤 상황을 장애로 볼 것인가)](./incident-detection-criteria)
 
-- [장애 알림 채널 구축](./alert-channel-setup)
+- [수동 롤백 시나리오 정의 (언제, 누가, 어떻게)](./manual-rollback-scenario)
+
+- [수동 롤백 스크립트](./manual-rollback-procedure)
+
+- [롤백 테스트 수행 및 검증](./rollback-test-verification)
 
 - [장애 대응 프로세스 문서화](./incident-response-process)
 
