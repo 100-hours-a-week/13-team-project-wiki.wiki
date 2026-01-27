@@ -46,7 +46,7 @@
 
 - [CheckStyle 설정 오류](./checkstyle-fix.md)
 
-- [SpotBugs 설정 완화](./spotbugs-relaxation.md)
+- [SpotBugs 설정 완화](./spotbugs-설정완화.md)
 
 ### [M3] IaC를 활용한 인프라 변환 (Terraform)
 
