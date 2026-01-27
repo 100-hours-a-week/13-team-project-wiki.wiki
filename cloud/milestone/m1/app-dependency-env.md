@@ -355,9 +355,9 @@ sudo systemctl reload nginx
 
 ## 9. 결정 사항 요약
 
-- **Systemd 채택:** 백엔드/AI 모두 systemd로 관리, `Restart=always` 사용
-- **서비스명 통일:** 백엔드 서비스명은 `moyeobab-api`로 고정
-- **환경변수 파일 사용:** `/home/ubuntu/app/env.conf` 기반 주입
-- **Java 21 사용:** Gradle toolchain 요구사항 충족 목적
-- **Nginx 구성:** 프론트 정적 서빙 + API 리버스 프록시 기본
-- **HTTPS 발급 흐름 단순화:** `certbot --nginx` 기반으로 구성
+- Systemd 채택: 백엔드/AI 모두 systemd로 관리, `Restart=always` 사용
+- 서비스명 통일: 백엔드 서비스명은 `moyeobab-api`로 고정
+- 환경변수 파일 사용: `/home/ubuntu/app/env.conf` 기반 주입
+- Java 21 사용: Gradle toolchain 요구사항 충족 목적
+- Nginx 구성: 프론트 정적 서빙 + API 리버스 프록시 기본
+- HTTPS 발급 흐름 단순화: `certbot --nginx` 기반으로 구성
