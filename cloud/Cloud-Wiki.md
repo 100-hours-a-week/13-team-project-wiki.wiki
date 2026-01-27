@@ -29,7 +29,7 @@
 
 - [애플리케이션 정상 실행 및 접속 확인](./app-execution-check)
 
-- [VPN을 활용한 DB 보안 접속 방법 조사](./vpn-db-security)
+- [DB 접근 보호 방법 조사](./vpn-db-security)
 
 ### [M2] 빅뱅 배포용 CI/CD 파이프라인 구현
 
