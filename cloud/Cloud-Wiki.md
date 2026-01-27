@@ -29,6 +29,8 @@
 
 - [애플리케이션 정상 실행 및 접속 확인](./app-execution-check)
 
+- [VPN을 활용한 DB 보안 접속 방법 조사](./vpn-db-security)
+
 ### [M2] 빅뱅 배포용 CI/CD 파이프라인 구현
 
 **목표:** 빅뱅 배포를 자동화하기 위한 기본 CI/CD 파이프라인을 구현합니다. 코드 푸시 시 자동 빌드, 테스트, 배포가 이루어지는 기본 자동화 흐름을 구축합니다.
@@ -58,8 +60,6 @@
 - [Security Group 규칙 코드화](./sg-rules-iac)
 
 - [IaC 코드로 인프라 생성/삭제 테스트](./milestone/m3/iac-test)
-
-- [VPN을 활용한 DB 보안 접속 방법 조사](./vpn-db-security)
 
 - [dev-core 환경 구성 (EIP, DB EBS 볼륨 분리 관리)](./dev-core-env)
 
