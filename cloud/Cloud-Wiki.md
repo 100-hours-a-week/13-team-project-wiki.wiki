@@ -44,7 +44,7 @@
 
 - [파이프라인 정상 동작 검증](./pipeline-verification)
 
-- [CheckStyle 중단 해결](./checkstyle-중단-개선.md)
+- [CheckStyle 중단 해결](/checkstyle-중단-해결.md)
 
 - [SpotBugs 설정 완화](./spotbugs-설정완화.md)
 
