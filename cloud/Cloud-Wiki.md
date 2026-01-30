@@ -98,17 +98,11 @@
 
 **목표:** 서비스의 성능 한계와 병목 지점을 파악하기 위한 부하 테스트 시나리오를 설계하고 구현합니다.
 
-- [부하 테스트 도구 선정 (k6, JMeter, Locust 등)](./load-test-tool-selection)
+- [부하 테스트 도구 선정](./load-test-tool-selection)
 
-- [테스트 시나리오 설계 (주요 API 엔드포인트, 동시 사용자 수, 테스트 기간)](./load-test-scenario-design)
+- [부하테스트 시나리오](./load-test-scenario-design)
 
-- [테스트 환경 구성 (운영 환경과 분리된 테스트 환경 또는 시간대 분리)](./load-test-env-setup)
-
-- [부하 테스트 스크립트 작성 및 실행](./load-test-script-execution)
-
-- [테스트 결과 분석 및 병목 지점 식별](./load-test-analysis-bottleneck)
-
-- [부하 테스트 결과 문서화 (성능 기준선 확립)](./load-test-report-baseline)
+- [부하테스트 결과 분석](./load-test-env-setup)
 
 <!-- ## 서비스/레포
 
