@@ -36,15 +36,23 @@
 
 **목표:** 빅뱅 배포를 자동화하기 위한 기본 CI/CD 파이프라인을 구현합니다. 코드 푸시 시 자동 빌드, 테스트, 배포가 이루어지는 기본 자동화 흐름을 구축합니다.
 
-- [FE 빌드 및 테스트 자동화 파이프라인 구현](./fe-ci-pipeline)
+<!-- 
+- [FE 빌드 및 테스트 자동화 파이프라인 구현](./fe-ci-pipeline) 
+-->
 
 - [BE 빌드 및 테스트 자동화 파이프라인 구현](./be-ci-pipeline)
 
+<!-- 
 - [VM 환경으로 자동 배포 스크립트 작성](./vm-deploy-script)
+-->
 
+<!-- 
 - [파이프라인 정상 동작 검증](./pipeline-verification)
+-->
+
 
 - [CheckStyle 중단 해결](/checkstyle-중단-해결.md)
+-->
 
 - [SpotBugs 설정 완화](./spotbugs-설정완화.md)
 
@@ -54,13 +62,21 @@
 
 - [IaC 도구 선정 문서화](./iac-tool-selection)
 
+<!--
 - [VPC 및 서브넷 구성 코드화](./vpc-subnet-iac)
+-->
 
+<!-- 
 - [EC2 인스턴스 프로비저닝 코드화](./ec2-provision-iac)
+-->
 
+<!-- 
 - [Security Group 규칙 코드화](./sg-rules-iac)
+-->
 
+<!-- 
 - [IaC 코드로 인프라 생성/삭제 테스트](./milestone/m3/iac-test)
+-->
 
 - [dev-core 환경 구성 (EIP, DB EBS 볼륨 분리 관리)](./dev-core-env)
 
