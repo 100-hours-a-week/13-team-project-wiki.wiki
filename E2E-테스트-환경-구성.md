@@ -88,13 +88,18 @@ export default defineConfig({
 
 ### 3.4 환경 변수
 
-테스트에 필요한 민감 정보는 환경 변수로 관리한다.
+테스트에 필요한 민감 정보는 파일에 저장하지 않고, 실행 시 환경 변수로 주입한다.
 
-`.env.test` (gitignore에 추가):
-
+```bash
+# 실행 시 환경 변수 주입
+TEST_KAKAO_EMAIL=test@example.com TEST_KAKAO_PASSWORD=****** npx playwright test
 ```
-TEST_KAKAO_EMAIL=test@example.com
-TEST_KAKAO_PASSWORD=********
+
+테스트 코드에서 환경 변수 사용:
+
+```typescript
+const email = process.env.TEST_KAKAO_EMAIL;
+const password = process.env.TEST_KAKAO_PASSWORD;
 ```
 
 ## 4. 테스트 전용 환경 구성
