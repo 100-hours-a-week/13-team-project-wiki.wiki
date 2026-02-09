@@ -544,7 +544,6 @@ HTTP | error.code | 의미 | 발생 조건(예시) | 백엔드 대응
 <h3>(2) Request Example (curl)</h3>
 <pre><code class="language-bash">curl -X POST&quot;&lt;https://ocr.example.com/api/v2/receipts/ocr&gt;&quot; \\
   -H&quot;X-Internal-Token: INTERNAL_SHARED_SECRET&quot; \\
-  -F&quot;user_id=123&quot; \\
   -F&quot;request_id=req_20260106_0001&quot; \\
   -F&quot;image=@receipt.jpg&quot; \\
 
@@ -552,7 +551,6 @@ HTTP | error.code | 의미 | 발생 조건(예시) | 백엔드 대응
 <h3>(3) Response JSON Schema (성공)</h3>
 <pre><code class="language-json">{
   &quot;request_id&quot;: &quot;string&quot;,
-  &quot;user_id&quot;: &quot;number&quot;,
   &quot;result&quot;: {
     &quot;items&quot;: [
       {
@@ -565,7 +563,6 @@ HTTP | error.code | 의미 | 발생 조건(예시) | 백엔드 대응
     &quot;total_amount&quot;: &quot;number (&gt;=0)&quot;,
     &quot;discount_amount&quot;: &quot;number (&gt;=0)&quot;,
     &quot;paid_amount&quot;: &quot;number (&gt;=0)&quot;,
-    &quot;source&quot;: &quot;string (e.g., ocr_llm | ocr_rule_fallback)&quot;,
     &quot;created_at&quot;: &quot;string (ISO8601, timezone 포함)&quot;
   }
 }
@@ -579,7 +576,6 @@ HTTP | error.code | 의미 | 발생 조건(예시) | 백엔드 대응
 <h3>(4) Response Example (성공)</h3>
 <pre><code class="language-json">{
   &quot;request_id&quot;: &quot;req_20260106_0001&quot;,
-  &quot;user_id&quot;: 123,
   &quot;result&quot;: {
     &quot;items&quot;: [
     { &quot;name&quot;: &quot;생삼겹살&quot;, &quot;unit_price&quot;: 7000, &quot;quantity&quot;: 25, &quot;amount&quot;: 175000 },
@@ -590,7 +586,6 @@ HTTP | error.code | 의미 | 발생 조건(예시) | 백엔드 대응
     &quot;total_amount&quot;: 217000,
     &quot;discount_amount&quot;: 17000,
     &quot;paid_amount&quot;: 200000,
-    &quot;source&quot;: &quot;ocr_llm&quot;,
     &quot;created_at&quot;: &quot;2026-01-06T18:10:00+09:00&quot;
   }
 }
