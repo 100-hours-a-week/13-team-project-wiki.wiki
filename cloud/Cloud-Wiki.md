@@ -161,6 +161,10 @@
 
 - [대규모 트래픽 유입 장애 (2026-02-02)](https://www.notion.so/gguip/2fc853be490b80089c89c0afcb6e052a?source=copy_link)
 
+## 쿠버네티스 설계 문서
+
+- [쿠버네티스 설계 문서](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/v3-Kubernetes-%EC%84%A4%EA%B3%84-%EB%AC%B8%EC%84%9C)
+
 
 <!-- ## 서비스/레포
 
