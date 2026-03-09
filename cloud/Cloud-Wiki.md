@@ -165,6 +165,12 @@
 
 - [쿠버네티스 설계 문서](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/v3-Kubernetes-%EC%84%A4%EA%B3%84-%EB%AC%B8%EC%84%9C)
 
+## 장애대응
+
+- [정상 상태 기준선(Steady State) 정의](./1)
+- [Application Fault Injection 시나리오](./2)
+- [Infra Fault Injection 시나리오](./3)
+
 
 <!-- ## 서비스/레포
 
