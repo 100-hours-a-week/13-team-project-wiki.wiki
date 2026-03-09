@@ -169,7 +169,7 @@
 
 - [정상 상태 기준선(Steady State) 정의](./정상-상태-기준선(Steady-State)-정의)
 - [Application Fault Injection 시나리오](./Application-Fault-Injection-시나리오)
-- [Infra Fault Injection 시나리오](./3)
+- [Infra Fault Injection 시나리오](./Infra-Fault-Injection-시나리오)
 
 
 <!-- ## 서비스/레포
