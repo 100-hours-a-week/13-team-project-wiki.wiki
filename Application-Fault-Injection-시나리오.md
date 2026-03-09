@@ -323,7 +323,7 @@ Stop Condition: Backend Error Rate > 5%
 
 ### 가설
 
-OCR 서버가 다운되더라도 Backend의 Fallback 처리로 Critical Path(투표/모임)에 영향이 없으며, OCR SLO만 일시적으로 위반한다.
+OCR 서버가 다운되더라도 재시도 큐에 적재되어 복구 후 자동 재처리되며, Critical Path(투표/모임)에는 영향이 없다. 단, 복구 전까지 OCR SLO(가용성 98%)를 위반한다.
 
 ### Critical Path 영향 구간
 
