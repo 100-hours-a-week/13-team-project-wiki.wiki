@@ -37,7 +37,7 @@
 | --- | --- | --- | --- | --- |
 | 가용성 | `up{job=~"recommend|prod-recommend"}` | 99.5% | 99% | 추천이 모여밥의 핵심 가치. 서버 자체 장애 시 Fallback 없이 투표 후보 조회 전체 중단. Qdrant 장애는 CF Fallback으로 흡수 가능하나 서버 가용성과 별개 |
 | Error Rate | 5xx 비율 | < 1% | < 1.5% | 추천 실패 = 서비스 핵심 가치 훼손. Backend와 동일 기준 적용 |
-| Latency P95 | `http_request_duration_seconds` | < 1s | < 1.2s | 현재 대시보드에서 500ms 초과 스파이크 관측. LightGBM 추론 + Qdrant 벡터 검색 특성상 Backend보다 여유있게 설정. SLA는 20% 여유 |
+| Latency P95 | `http_request_duration_seconds` | < 1s | < 1.2s | LightGBM 추론 + Qdrant 벡터 검색 특성상 Backend보다 여유있게 설정. SLA는 20% 여유 |
 
 ---
 
