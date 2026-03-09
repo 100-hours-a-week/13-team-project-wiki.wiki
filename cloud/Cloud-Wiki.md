@@ -163,7 +163,7 @@
 
 ## 쿠버네티스 설계 문서
 
-- [쿠버네티스 설계 문서](https://github.com/100-hours-a-week/13-team-project-wiki/wiki/v3-Kubernetes-%EC%84%A4%EA%B3%84-%EB%AC%B8%EC%84%9C)
+- [쿠버네티스 설계 문서](https://github.com/100-hours-a-week/13-team-project-cloud/blob/main/docs/kubernetes/K8S-001-final-design.md)
 
 ## 장애대응
 
