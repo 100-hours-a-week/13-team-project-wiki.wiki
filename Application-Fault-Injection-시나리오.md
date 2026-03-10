@@ -1,30 +1,21 @@
+# Application Fault Injection 시나리오
+
 ## 개요
 
-Fault Injection은 의도적으로 장애를 발생시켜 시스템이 올바르게 대응하는지 검증하는 카오스 엔지니어링 기법이다.
+인프라는 살아있는 상태에서 **애플리케이션 프로세스 레이어**에 직접 장애를 주입하여 애플리케이션 코드의 장애 대응 능력(Fallback, Timeout, 자원 고갈 처리)을 검증하는 카오스 엔지니어링 시나리오다.
 
-각 시나리오는 정상 상태 기준선(Steady State)을 기준으로 "장애 주입 후 SLO를 위반했는가"를 판단한다.
+**Application Fault Injection의 범위**는 다음과 같다.
+- CPU/메모리 스트레스 주입 → 자원 고갈 시 애플리케이션 동작 검증 (`AWSFIS-Run-CPU-Stress`, `AWSFIS-Run-Memory-Stress`)
+- 네트워크 레이턴시 주입 (프로세스 레벨) → Timeout/Fallback 처리 검증 (`AWSFIS-Run-Network-Latency`)
+- 특정 포트 차단 → 서비스 간 통신 두절 시 애플리케이션 동작 검증 (`AWSFIS-Run-Network-Blackhole-Port`)
 
----
+인프라 장애(EC2 종료, 네트워크 인프라 레이어 장애)와 구분되며, 두 문서는 독립적으로 관리한다.
 
-## AWS FIS (Fault Injection Service) 사용 이유
-
-수동으로 인스턴스를 종료하거나 SSH로 직접 명령어를 실행하는 방식은 실수 위험이 있고 재현성이 낮다.
-
-AWS FIS를 사용하는 이유는 다음과 같다.
-
-- **안전한 실험 환경**: Stop Condition(CloudWatch Alarm)을 설정하면 SLO 임계값 초과 시 실험이 자동 중단됨
-- **AWS 리소스와 네이티브 통합**: EC2, RDS, ASG 등 AWS 리소스를 직접 타겟으로 지정 가능. 별도 에이전트 불필요
-- **재현 가능한 실험 템플릿**: 실험을 템플릿으로 저장하여 동일한 조건으로 반복 실행 가능
-- **실험 범위(Blast Radius) 제어**: 태그 기반으로 타겟 리소스를 정밀하게 지정하여 의도치 않은 영향 최소화
-- **실험 이력 관리**: 콘솔에서 실험 실행 이력, 결과, 중단 사유를 기록으로 남길 수 있음
+각 시나리오는 정상 상태 기준선(Steady State)을 기준으로 "장애 주입 후 SLO를 위반했는가", 그리고 "애플리케이션이 의도한 대로 대응했는가"를 판단한다.
 
 ---
 
 ## 모여밥 Critical Path
-
-실무에서는 가장 많은 사용자가 가장 자주 사용하는 경로(Critical Path)에 장애를 주입하여 핵심 기능의 가용성을 검증한다.
-
-점심/저녁 피크 타임 기준 모여밥의 Critical Path는 다음과 같다.
 
 ```
 로그인(Kakao OAuth)
@@ -34,189 +25,81 @@ AWS FIS를 사용하는 이유는 다음과 같다.
   → 최종 선택 (POST /api/v1/meetings/{meetingId}/votes/{voteId}/final-selection)
 ```
 
-각 시나리오는 이 Critical Path의 어느 구간에 영향을 주는지 함께 명시한다.
-
 ---
 
 ## 장애 감지 흐름
 
 ```
-장애 주입 (AWS FIS 실험 시작)
-  → Grafana Alert 발동 (Error Rate > 0.5%, Latency P95 임계값 초과)
+장애 주입 (SSM Document 실행)
+  → Grafana Alert 발동 (Latency P95 임계값 초과, Error Rate > 0.5%)
   → Discord 알림 수신
   → Grafana 대시보드에서 이상 시점 확인
   → Data Link 클릭 → Loki에서 해당 시간대 ERROR 로그 드릴다운
   → traceId로 특정 요청 전체 흐름 추적
-  → OCR 관련이면 LangSmith에서 analyze_receipt 트레이스 확인
 ```
 
 ---
 
 ## 시나리오 실행 순서
 
-영향 범위가 작고 격리된 것부터 시작하여 복합 영향 순으로 진행한다.
-
-| 순서 | 시나리오 | 영향 범위 | Critical Path 영향 구간 | FIS Action |
-| --- | --- | --- | --- | --- |
-| 1 | Redis Sentinel 마스터 다운 | 세션/채팅 | 로그인, 채팅 | `aws:ssm:send-command` |
-| 2 | PostgreSQL Primary EC2 종료 | 서비스 전체 | Critical Path 전 구간 | `aws:ec2:terminate-instances` |
-| 3 | Recommend 서버 응답 지연 | 추천 기능 | 투표 후보 조회 | `aws:ssm:send-command` |
-| 4 | Backend ASG 인스턴스 종료 | 서비스 전체 | Critical Path 전 구간 | `aws:ec2:terminate-instances` |
-| 5 | RunPod OCR 서버 다운 | OCR 기능 | 정산(영수증 처리) | 수동 (FIS 미지원 외부 서비스) |
+| 순서 | 시나리오 | 영향 범위 | Critical Path 영향 구간 | FIS Document |
+|------|---------|----------|----------------------|-------------|
+| 1 | Recommend 서버 응답 지연 | 추천 기능 | 투표 후보 조회 | `AWSFIS-Run-Network-Latency` |
+| 2 | Backend CPU 스트레스 | 서비스 전체 | Critical Path 전 구간 | `AWSFIS-Run-CPU-Stress` |
+| 3 | Backend 메모리 스트레스 | 서비스 전체 | Critical Path 전 구간 | `AWSFIS-Run-Memory-Stress` |
+| 4 | Backend → Redis 포트 차단 | 세션/채팅 | 로그인, 채팅 | `AWSFIS-Run-Network-Blackhole-Port` |
 
 ---
 
-## 시나리오 1: Redis Sentinel 마스터 다운
+## 시나리오 1: Recommend 서버 응답 지연
 
 ### 가설
 
-Redis 마스터가 다운되더라도 Sentinel 자동 페일오버로 10초 이내 복구되며, SLO를 위반하지 않는다.
+Recommend 서버 응답이 지연되면 Backend 타임아웃(5초) 후 투표 후보 조회가 `AI_RECOMMENDATION_FAILED` 에러를 반환하며, Backend Error Rate가 SLO(0.5%)를 위반한다.
+
+> **참고**: Qdrant 장애 시에는 Recommend 서버 내부에서 CF Fallback으로 흡수되어 정상 응답이 반환된다. 본 시나리오는 Recommend 서버 자체의 응답 지연이 Backend Timeout 처리 로직을 올바르게 트리거하는지 검증한다.
+
+### Application Fault Injection으로 분류하는 이유
+
+`AWSFIS-Run-Network-Latency`는 EC2 내부 네트워크 인터페이스에 SSM Agent를 통해 프로세스 레벨 지연을 주입한다. EC2 자체와 Recommend 프로세스는 살아있는 상태에서 응답만 느려진다. → **Backend의 Timeout 처리 로직 검증**이 목적이므로 Application FI에 해당한다.
 
 ### Critical Path 영향 구간
 
 | API | 영향 | 예상 동작 |
-| --- | --- | --- |
-| `POST /api/v1/auth/refresh` | 세션 토큰 조회 실패 가능 | 로그인 불가 |
-| `GET /api/v2/meetings/{meetingId}/messages` | 채팅 메시지 조회 실패 가능 | 채팅 중단 |
-| `POST /api/v2/meetings/{meetingId}/read-pointer` | 읽음 처리 실패 가능 | 읽음 처리 중단 |
+|-----|------|----------|
+| `GET /api/v1/meetings/{meetingId}/votes/{voteId}/candidates` | 투표 후보 조회 지연 | 타임아웃 후 `AI_RECOMMENDATION_FAILED` |
+| `GET /api/v1/quick-meetings/{meetingId}/votes/{voteId}/candidates` | 퀵 모임 후보 조회 지연 | 타임아웃 후 `AI_RECOMMENDATION_FAILED` |
 
 ### Steady State
 
 | 지표 | 기준 |
-| --- | --- |
-| Redis 가용성 | `redis_up` = 1 |
-| 페일오버 시간 | < 10s |
-| Backend Error Rate | < 1% |
-| Backend Latency P95 | < 500ms |
-
-### AWS FIS 실험 구성
-
-```
-Action    : aws:ssm:send-command
-Target    : Redis 마스터 EC2 인스턴스 (태그: Role=redis-master)
-Command   : sudo systemctl stop redis
-Duration  : PT2M (2분 후 자동 복구)
-Stop Condition: Backend Error Rate > 5%
-```
-
-### 검증 항목
-
-- [ ]  Sentinel이 Slave를 새 마스터로 승격하는가
-- [ ]  페일오버 시간이 SLO(10s) 이내인가
-- [ ]  토큰 갱신(`/auth/refresh`) 오류가 SLO(1%) 이내인가
-- [ ]  채팅 API 오류가 SLO(1%) 이내인가
-- [ ]  Grafana `redis_up` 메트릭이 0으로 떨어졌다가 복구되는가
-- [ ]  Discord Alert가 발송되는가
-
-### 모니터링 포인트
-
-- Grafana: Redis 가용성 패널, Backend Error Rate 패널
-- Loki: `{container="backend-app"} |= "RedisConnectionException"`
-
----
-
-## 시나리오 2: PostgreSQL Primary EC2 종료
-
-### 가설
-
-PostgreSQL Primary EC2가 종료되더라도 수동 승격 절차를 통해 RTO(5분) 이내에 복구되며, 복구 후 SLO를 위반하지 않는다.
-
-### Critical Path 영향 구간
-
-| API | 영향 | 예상 동작 |
-| --- | --- | --- |
-| `GET /api/v1/meetings` | 모임 목록 조회 실패 | 5xx |
-| `GET /api/v1/meetings/{meetingId}/votes/{voteId}/candidates` | 투표 후보 조회 실패 | 5xx |
-| `POST /api/v1/meetings/{meetingId}/votes/{voteId}/submissions` | 투표 제출 실패 | 5xx |
-| `POST /api/v1/onboarding/preferences` | 취향 저장 실패 | 5xx |
-| `POST /api/v1/meetings/{meetingId}/settlement/ocr` | 정산 트리거 실패 | 5xx |
-
-### Steady State
-
-| 지표 | 기준 |
-| --- | --- |
-| DB 가용성 | `pg_up` = 1 |
-| RTO | < 5분 (수동 승격 완료까지) |
-| Backend Error Rate | 복구 후 < 1% |
-| Backend Latency P95 | 복구 후 < 500ms |
-
-### AWS FIS 실험 구성
-
-```
-Action    : aws:ec2:terminate-instances
-Target    : moyeobab-prod-v2-postgresql-primary (인스턴스 ID 직접 지정)
-Duration  : PT10M
-Stop Condition: Backend Error Rate > 5%
-```
-
-### 검증 항목
-
-- [ ]  Primary 종료 후 Backend에서 DB 연결 오류(5xx)가 발생하는가
-- [ ]  Grafana `pg_up` 메트릭이 0으로 감지되는가
-- [ ]  Discord Alert가 발송되는가
-- [ ]  수동 승격 완료까지 RTO(5분) 이내인가
-- [ ]  승격 후 Backend가 새 Primary(Standby EC2)에 자동 재연결되는가
-- [ ]  복구 후 Backend Error Rate가 SLO(1%) 이내로 돌아오는가
-
-### 모니터링 포인트
-
-- Grafana: DB 가용성 패널, Backend Error Rate 패널, Latency P95 패널
-- Loki: `{container="backend-app"} |= "could not connect to server"`
-
-### 주의사항
-
-- 자동 페일오버 미설정으로 **수동 승격 필요** (인프라 시나리오 문서의 수동 승격 절차 참고)
-- 피크 타임(점심/저녁) 외 시간대에 실행할 것
-- 승격 후 기존 Primary EC2 복구 시 Split-Brain 방지를 위해 Standby로 재구성 필요
-- 페일오버 중 진행 중인 트랜잭션은 롤백됨
-
----
-
-## 시나리오 3: Recommend 서버 응답 지연
-
-### 가설
-
-Recommend 서버 응답이 지연되면 Backend 타임아웃(5초) 후 투표 후보 조회가 실패하며, Backend Error Rate가 SLO(1%)를 위반한다.
-
-> **참고**: Qdrant 장애 시에는 Recommend 서버 내부에서 CF Fallback으로 흡수되어 정상 응답이 반환된다. 본 시나리오는 Recommend 서버 자체의 응답 지연을 대상으로 한다.
-> 
-
-### Critical Path 영향 구간
-
-| API | 영향 | 예상 동작 |
-| --- | --- | --- |
-| `GET /api/v1/meetings/{meetingId}/votes/{voteId}/candidates` | 투표 후보 조회 지연 | 타임아웃 후 기본 목록 Fallback |
-| `GET /api/v1/quick-meetings/{meetingId}/votes/{voteId}/candidates` | 퀵 모임 후보 조회 지연 | 타임아웃 후 기본 목록 Fallback |
-
-### Steady State
-
-| 지표 | 기준 |
-| --- | --- |
-| Recommend 가용성 | `up{job=~"recommend|prod-recommend"}` = 1 |
+|------|------|
+| Recommend 가용성 | `up{job=~"recommend\|prod-recommend"}` = 1 |
 | Recommend Latency P95 | < 1s |
-| Recommend Error Rate | < 1% |
-| Backend Error Rate | < 1% |
+| Backend Error Rate | < 0.5% |
 | Backend Latency P95 | < 500ms |
 
 ### AWS FIS 실험 구성
 
 ```
-Action    : aws:ssm:send-command
-Target    : Recommend EC2 인스턴스 (태그: Role=recommend)
-Command   : sudo tc qdisc add dev eth0 root netem delay 3000ms
-Duration  : PT3M
-Stop Condition: Backend Error Rate > 5%
-복구 Command: sudo tc qdisc del dev eth0 root
+Action        : aws:ssm:send-command
+Target        : Recommend EC2 (태그: Role=recommend)
+Document      : AWSFIS-Run-Network-Latency
+Parameters    : {"DelayMilliseconds": ["3000"], "DurationSeconds": ["180"]}
+Duration      : PT3M
+Stop Condition: moyeobab-fis-stop-condition (5xx > 5, 1분)
 ```
+
+> `AWSFIS-Run-Network-Latency`는 SSM Agent를 통해 EC2 내부에서 `tc netem`을 실행한다. 실험 종료 시 자동으로 롤백되므로 수동 복구 명령 불필요.
 
 ### 검증 항목
 
-- [ ]  Recommend Latency P95가 SLO(1s)를 초과하는가 (의도된 결과)
-- [ ]  Backend가 타임아웃(5초) 후 `AI_RECOMMENDATION_FAILED` 에러를 반환하는가
-- [ ]  Backend Error Rate가 SLO(1%)를 위반하는가 (의도된 결과)
-- [ ]  Grafana Alert가 발동되는가 (Error Rate > 0.5%)
-- [ ]  Discord 알림이 발송되는가
-- [ ]  Loki에서 타임아웃 로그가 확인되는가
+- [ ] Recommend Latency P95가 SLO(1s)를 초과하는가 (의도된 결과)
+- [ ] Backend가 타임아웃(5초) 후 `AI_RECOMMENDATION_FAILED` 에러를 반환하는가
+- [ ] Backend Error Rate가 SLO(0.5%)를 위반하는가 (Fallback 미구현 확인)
+- [ ] Grafana Alert가 발동되는가 (Error Rate > 0.5%)
+- [ ] Discord 알림이 발송되는가
+- [ ] Loki에서 타임아웃 로그가 확인되는가
 
 ### 모니터링 포인트
 
@@ -227,147 +110,191 @@ Stop Condition: Backend Error Rate > 5%
 
 - **현재 Recommend ASG가 1대로 운영 중임을 전제로 한다.** Scale-out으로 2대 이상이 되면 ALB가 다른 인스턴스로 트래픽을 분산하여 지연 주입이 무의미해지므로 시나리오 재설계 필요
 - 피크 타임 외 시간대에 실행할 것
-- 실험 종료 후 반드시 `sudo tc qdisc del dev eth0 root` 복구 명령 실행
 
 ---
 
-## 시나리오 4: ASG 인스턴스 종료 (Backend / Recommend)
+## 시나리오 2: Backend CPU 스트레스
 
 ### 가설
 
-ASG 인스턴스가 종료되더라도 ALB Health Check와 ASG 자동 복구로 SLO를 위반하지 않는다.
+Backend CPU 사용률이 급증하면 응답 지연으로 인해 Latency P95가 SLO(500ms)를 위반하며, 요청 처리 지연이 ALB 타임아웃을 유발할 수 있다.
+
+### Application Fault Injection으로 분류하는 이유
+
+`AWSFIS-Run-CPU-Stress`는 EC2 내부에서 SSM Agent를 통해 CPU 스트레스 프로세스를 실행한다. 인프라(EC2)는 살아있는 상태에서 애플리케이션이 자원 고갈 상황에서 어떻게 동작하는지 검증한다.
 
 ### Critical Path 영향 구간
 
 | API | 영향 | 예상 동작 |
-| --- | --- | --- |
-| Critical Path 전 구간 | 일부 요청 실패 가능 | ALB가 종료된 인스턴스 제외 후 정상 처리 |
-| `POST /api/v1/meetings/{meetingId}/votes/{voteId}/submissions` | 투표 제출 중 인스턴스 교체 시 실패 가능 | ALB 재라우팅으로 복구 |
-| `GET /api/v2/meetings/{meetingId}/messages` | 채팅 조회 중단 가능 | ALB 재라우팅으로 복구 |
-| `GET /api/v1/meetings/{meetingId}/votes/{voteId}/candidates` | Recommend 인스턴스 교체 중 실패 가능 | ALB 재라우팅으로 복구 |
+|-----|------|----------|
+| Critical Path 전 구간 | Thread 처리 지연으로 응답 시간 상승 | Latency P95 SLO 위반 가능 |
+| `POST /api/v1/meetings/{meetingId}/votes/{voteId}/submissions` | 투표 제출 지연 | 타임아웃 가능 |
 
 ### Steady State
 
-**Backend**
-
 | 지표 | 기준 |
-| --- | --- |
-| Backend 가용성 | `up{job=~"backend|prod-backend"}` = 1 |
-| Backend Error Rate | < 1% |
+|------|------|
+| Backend CPU 사용률 | < 70% |
 | Backend Latency P95 | < 500ms |
-
-**Recommend**
-
-| 지표 | 기준 |
-| --- | --- |
-| Recommend 가용성 | `up{job=~"recommend|prod-recommend"}` = 1 |
-| Recommend Error Rate | < 1% |
-| Recommend Latency P95 | < 1s |
+| Backend Error Rate | < 0.5% |
 
 ### AWS FIS 실험 구성
 
-**Backend ASG**
-
 ```
-Action    : aws:ec2:terminate-instances
-Target    : Backend EC2 인스턴스 (태그: Role=backend, 선택 모드: PERCENT(50))
-Duration  : PT5M
-Stop Condition: Backend Error Rate > 5%
-```
-
-**Recommend ASG**
-
-```
-Action    : aws:ec2:terminate-instances
-Target    : Recommend EC2 인스턴스 (태그: Role=recommend, 선택 모드: PERCENT(50))
-Duration  : PT5M
-Stop Condition: Backend Error Rate > 5%
+Action        : aws:ssm:send-command
+Target        : Backend EC2 (태그: Role=backend, 선택 모드: PERCENT(50))
+Document      : AWSFIS-Run-CPU-Stress
+Parameters    : {"CPU": ["80"], "DurationSeconds": ["180"]}
+Duration      : PT3M
+Stop Condition: moyeobab-fis-stop-condition (5xx > 5, 1분)
 ```
 
-> `PERCENT(50)`: 전체 인스턴스 중 50%만 종료하여 완전한 서비스 중단 방지
-> 
+> `CPU: 80` — CPU 사용률을 80%까지 강제 상승. `PERCENT(50)`으로 절반 인스턴스에만 주입하여 전체 서비스 중단 방지.
 
 ### 검증 항목
 
-**공통**
-
-- [ ]  ALB가 종료된 인스턴스를 즉시 제외하는가
-- [ ]  ASG가 새 인스턴스를 자동으로 생성하는가
-- [ ]  새 인스턴스가 ALB Target Group에 정상 등록되는가
-- [ ]  Prometheus EC2 태그 기반 서비스 디스커버리가 새 인스턴스를 자동 감지하는가
-
-**Backend ASG**
-
-- [ ]  나머지 인스턴스로 트래픽이 정상 분산되는가
-- [ ]  인스턴스 교체 중 Backend Error Rate가 SLO(1%) 이내인가
-
-**Recommend ASG**
-
-- [ ]  인스턴스 교체 중 Recommend Error Rate가 SLO(1%) 이내인가
-- [ ]  인스턴스 교체 중 Backend Error Rate가 SLO(1%) 이내인가
+- [ ] CPU 사용률이 80% 이상으로 상승하는가
+- [ ] Backend Latency P95가 SLO(500ms)를 초과하는가
+- [ ] ALB가 지연 인스턴스를 Unhealthy로 처리하고 다른 인스턴스로 트래픽을 분산하는가
+- [ ] Grafana Alert가 발동되는가 (Latency P95 임계값 초과)
+- [ ] Discord 알림이 발송되는가
+- [ ] 실험 종료 후 CPU 정상화 및 Latency P95 복구되는가
 
 ### 모니터링 포인트
 
-- Grafana: Backend/Recommend 가용성 패널, Traffic 패널, Error Rate 패널
-- Loki: `{container="backend-app"} |= "ERROR"`
+- Grafana: Backend CPU 사용률 패널, Latency P95 패널, Error Rate 패널
+- Loki: `{container="backend-app"} |= "timeout"`
 
 ### 주의사항
 
-- Backend: 인스턴스가 2대 이상인 상태에서 실행할 것
-- Recommend: 현재 1대 운영 중이므로 PERCENT(50) 적용 시 사실상 전체 종료. **Scale-out 후 실행 권장**
+- 인스턴스가 2대 이상인 상태에서 실행할 것 (PERCENT(50) 적용 시 최소 1대는 정상 유지)
 - 피크 타임 외 시간대에 실행할 것
 
 ---
 
-## 시나리오 5: RunPod OCR 서버 다운
+## 시나리오 3: Backend 메모리 스트레스
 
 ### 가설
 
-OCR 서버가 다운되더라도 재시도 큐에 적재되어 복구 후 자동 재처리되며, Critical Path(투표/모임)에는 영향이 없다. 단, 복구 전까지 OCR SLO(가용성 98%)를 위반한다.
+Backend 메모리 사용률이 급증하면 JVM GC 부하로 인해 응답 지연이 발생하며, OOM 발생 시 컨테이너가 재시작된다. 재시작 중 ALB가 해당 인스턴스를 Unhealthy로 처리하여 트래픽이 다른 인스턴스로 분산된다.
+
+### Application Fault Injection으로 분류하는 이유
+
+`AWSFIS-Run-Memory-Stress`는 EC2 내부에서 SSM Agent를 통해 메모리 할당 프로세스를 실행한다. 인프라(EC2)는 살아있는 상태에서 JVM 메모리 고갈 시 애플리케이션 동작을 검증한다.
 
 ### Critical Path 영향 구간
 
 | API | 영향 | 예상 동작 |
-| --- | --- | --- |
-| `POST /api/v1/meetings/{meetingId}/settlement/receipt/confirm` | 영수증 업로드 후 OCR 트리거 실패 | 5xx 또는 `OCR_FAILED` 상태 반환 |
-| `POST /api/v1/meetings/{meetingId}/settlement/ocr` | OCR 처리 실패 | `settlementStatus: OCR_FAILED` |
-| `GET /api/v1/meetings/{meetingId}/settlement/progress` | OCR 진행 상태 조회 | `error` 필드에 실패 사유 반환 |
-| `GET /api/v1/meetings` | 영향 없음 | 정상 |
-| `GET /api/v1/meetings/{meetingId}/votes/{voteId}/candidates` | 영향 없음 | 정상 |
+|-----|------|----------|
+| Critical Path 전 구간 | GC 부하로 응답 지연 | Latency P95 상승 |
+| 전체 API | OOM 시 컨테이너 재시작 | ALB가 다른 인스턴스로 재라우팅 |
 
 ### Steady State
 
 | 지표 | 기준 |
-| --- | --- |
-| OCR 가용성 | LangSmith 성공률 ≥ 98% |
-| OCR Latency P95 | < 10s |
-| Backend Error Rate | < 1% |
+|------|------|
+| Backend 메모리 사용률 | < 80% |
 | Backend Latency P95 | < 500ms |
+| Backend Error Rate | < 0.5% |
 
-### 장애 주입
-
-RunPod는 AWS 외부 서비스로 FIS 미지원. 콘솔에서 수동 중지.
+### AWS FIS 실험 구성
 
 ```
-RunPod 콘솔 → Pod 선택 → Stop
+Action        : aws:ssm:send-command
+Target        : Backend EC2 (태그: Role=backend, 선택 모드: PERCENT(50))
+Document      : AWSFIS-Run-Memory-Stress
+Parameters    : {"Percent": ["80"], "DurationSeconds": ["180"]}
+Duration      : PT3M
+Stop Condition: moyeobab-fis-stop-condition (5xx > 5, 1분)
 ```
+
+> `Percent: 80` — 전체 메모리의 80%를 강제 점유. JVM Heap과 별개로 OS 레벨 메모리를 점유하므로 JVM OOM과는 다른 형태의 압박.
 
 ### 검증 항목
 
-- [ ]  OCR 요청 실패 시 `settlementStatus: OCR_FAILED`로 상태가 전환되는가
-- [ ]  OCR 장애가 모임 조회/투표 API에 영향을 주지 않는가
-- [ ]  Backend Error Rate가 SLO(1%) 이내인가
-- [ ]  LangSmith에서 트레이스가 끊기는 시점이 확인되는가
-- [ ]  Discord Alert가 발송되는가
+- [ ] 메모리 사용률이 80% 이상으로 상승하는가
+- [ ] JVM GC 빈도가 증가하는가 (Grafana JVM 메트릭 확인)
+- [ ] Backend Latency P95가 SLO(500ms)를 초과하는가
+- [ ] OOM 발생 시 컨테이너가 자동 재시작되는가 (`docker ps` 재시작 횟수 확인)
+- [ ] 재시작 중 ALB가 해당 인스턴스를 Unhealthy로 처리하는가
+- [ ] 실험 종료 후 메모리 정상화 및 Latency P95 복구되는가
 
 ### 모니터링 포인트
 
-- LangSmith: `moyeobab-ocr` 프로젝트 성공률 확인
-- Grafana: Backend Error Rate 패널
-- Loki: `{container="backend-app"} |= "OCR" |= "ERROR"`
+- Grafana: Backend 메모리 사용률 패널, JVM GC 패널, Latency P95 패널
+- Loki: `{container="backend-app"} |= "OutOfMemoryError"`
 
-### 복구
+### 주의사항
+
+- 인스턴스가 2대 이상인 상태에서 실행할 것
+- 피크 타임 외 시간대에 실행할 것
+- OOM으로 컨테이너가 재시작되면 실험 종료 후에도 재시작 이력이 남음. 이상 없음으로 처리 가능
+
+---
+
+## 시나리오 4: Backend → Redis 포트 차단
+
+### 가설
+
+Backend EC2에서 Redis 포트(6379, 26379)가 차단되면 세션 조회 및 채팅 API가 실패하며, Backend Error Rate가 SLO(0.5%)를 위반한다.
+
+### Application Fault Injection으로 분류하는 이유
+
+`AWSFIS-Run-Network-Blackhole-Port`는 EC2 내부에서 SSM Agent를 통해 특정 포트로의 트래픽을 차단한다. Redis EC2와 Backend EC2는 모두 살아있는 상태에서 네트워크 통신만 두절된다. → **Backend의 Redis 연결 실패 시 에러 처리 로직**을 검증하는 Application FI에 해당한다.
+
+### Critical Path 영향 구간
+
+| API | 영향 | 예상 동작 |
+|-----|------|----------|
+| `POST /api/v1/auth/refresh` | 세션 토큰 조회 실패 | `RedisConnectionException` → 5xx |
+| `GET /api/v2/meetings/{meetingId}/messages` | 채팅 조회 실패 | 5xx |
+| `POST /api/v2/meetings/{meetingId}/read-pointer` | 읽음 처리 실패 | 5xx |
+| `GET /api/v1/meetings` | 영향 없음 (DB 의존) | 정상 |
+
+### Steady State
+
+| 지표 | 기준 |
+|------|------|
+| Redis 가용성 | `redis_up` = 1 |
+| Backend Error Rate | < 0.5% |
+| Backend Latency P95 | < 500ms |
+
+### AWS FIS 실험 구성
 
 ```
-RunPod 콘솔 → Pod 선택 → Start
+Action        : aws:ssm:send-command
+Target        : Backend EC2 (태그: Role=backend)
+Document      : AWSFIS-Run-Network-Blackhole-Port
+Parameters    : {
+                  "Port": ["6379"],
+                  "Protocol": ["tcp"],
+                  "TrafficType": ["egress"],
+                  "DurationSeconds": ["180"]
+                }
+Duration      : PT3M
+Stop Condition: moyeobab-fis-stop-condition (5xx > 5, 1분)
 ```
+
+> Sentinel 포트(26379)도 차단이 필요한 경우 별도 action으로 추가하거나 스크립트로 두 포트 동시 차단.
+
+### 검증 항목
+
+- [ ] Redis 의존 API(세션, 채팅)에서 `RedisConnectionException`이 발생하는가
+- [ ] Backend Error Rate가 SLO(0.5%)를 위반하는가 (의도된 결과)
+- [ ] DB 의존 API(모임 목록 등)는 정상 응답하는가 (Redis와 DB 장애 격리 확인)
+- [ ] Grafana Alert가 발동되는가
+- [ ] Discord 알림이 발송되는가
+- [ ] 실험 종료 후 포트 차단 해제 및 Redis 재연결이 자동으로 이루어지는가
+
+### 모니터링 포인트
+
+- Grafana: Backend Error Rate 패널, Redis 가용성 패널
+- Loki: `{container="backend-app"} |= "RedisConnectionException"`
+
+### 주의사항
+
+- 실험 종료 후 `AWSFIS-Run-Network-Blackhole-Port`는 자동으로 iptables 규칙을 제거하므로 수동 복구 불필요
+- Stop Condition이 트리거되어 실험이 자동 중단된 경우에도 포트 차단 규칙이 잔존할 수 있으므로 실험 후 Backend EC2에서 확인 권장
+  ```bash
+  sudo iptables -L OUTPUT -n | grep 6379
+  ```
