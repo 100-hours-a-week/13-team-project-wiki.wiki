@@ -1,241 +1,410 @@
+# Infra Fault Injection 시나리오
+
 ## 개요
 
-인프라 레벨 장애는 애플리케이션 시나리오와 달리 **자동 복구 여부보다 복구 절차의 정확성과 복구 시간(RTO)** 을 검증하는 데 초점을 맞춘다.
+인프라 레이어(EC2 인스턴스, 컨테이너, 네트워크, 가용 영역)에 직접 장애를 주입하여 시스템의 자동 복구 능력과 RTO를 검증하는 카오스 엔지니어링 시나리오다.
 
-특히 PostgreSQL은 자동 페일오버가 설정되어 있지 않아 수동 승격 절차가 올바르게 동작하는지 반드시 검증해야 한다.
+**인프라 Fault Injection의 범위**는 다음과 같다.
+- EC2 인스턴스 또는 컨테이너 종료
+- 네트워크 레이턴시/패킷 손실 주입 (`aws:network:latency`)
+- AZ 격리 (`aws:network:disrupt-connectivity`)
+
+Application Fault Injection(애플리케이션 프로세스 레이어 장애)과 구분되며, 두 문서는 독립적으로 관리한다.
+
+각 시나리오는 정상 상태 기준선(Steady State)을 기준으로 "장애 주입 후 SLO를 위반했는가"를 판단한다.
 
 ---
 
 ## AWS FIS 사용 이유
 
-수동으로 인스턴스를 종료하는 방식은 실수 위험이 있고 재현성이 낮다.
+수동으로 인스턴스를 종료하거나 SSH로 직접 명령어를 실행하는 방식은 실수 위험이 있고 재현성이 낮다.
 
 AWS FIS를 사용하는 이유는 다음과 같다.
 
-- **안전한 실험 환경**: Stop Condition(CloudWatch Alarm) 설정으로 임계값 초과 시 실험 자동 중단
-- **AWS 리소스와 네이티브 통합**: EC2 인스턴스를 태그/AZ 기준으로 정밀하게 타겟 지정
-- **재현 가능한 실험 템플릿**: 동일한 조건으로 반복 실행 가능
-- **실험 이력 관리**: 실험 실행 이력, 결과, 중단 사유 기록
+- **안전한 실험 환경**: Stop Condition(CloudWatch Alarm)을 설정하면 SLO 임계값 초과 시 실험이 자동 중단됨
+- **AWS 리소스와 네이티브 통합**: EC2, ASG, 네트워크 등 AWS 리소스를 직접 타겟으로 지정 가능. 별도 에이전트 불필요
+- **재현 가능한 실험 템플릿**: 실험을 템플릿으로 저장하여 동일한 조건으로 반복 실행 가능
+- **실험 범위(Blast Radius) 제어**: 태그 기반으로 타겟 리소스를 정밀하게 지정하여 의도치 않은 영향 최소화
+- **실험 이력 관리**: 콘솔에서 실험 실행 이력, 결과, 중단 사유를 기록으로 남길 수 있음
 
 ---
 
-## 현재 인프라 구성
+## 모여밥 Critical Path
 
 ```
-ap-northeast-2a
-  ├── moyeobab-prod-v2-postgresql-primary   (t4g.small) ← SPOF
-  └── moyeobab-prod-v2-redis-primary        (t4g.small) ← SPOF
-
-ap-northeast-2b
-  ├── moyeobab-prod-v2-postgresql-standby   (t4g.small)
-  ├── moyeobab-prod-v2-redis-standby        (t4g.small)
-  └── moyeobab-prod-v2-redis-sentinel       (t4g.micro)
+로그인(Kakao OAuth)
+  → 모임 조회 (GET /api/v1/meetings)
+  → 투표 후보 조회 (GET /api/v1/meetings/{meetingId}/votes/{voteId}/candidates)
+  → 투표 제출 (POST /api/v1/meetings/{meetingId}/votes/{voteId}/submissions)
+  → 최종 선택 (POST /api/v1/meetings/{meetingId}/votes/{voteId}/final-selection)
 ```
 
-> **핵심 위험 요소**: PostgreSQL Primary와 Redis Primary가 모두 2a에 위치.
-> 
-> 
-> 2a AZ 장애 시 DB + Redis 동시 다운으로 서비스 전체 중단 발생.
-> 
-> PostgreSQL은 자동 페일오버 미설정으로 **수동 승격 절차** 필요.
-> 
+---
+
+## 장애 감지 흐름
+
+```
+장애 주입 (AWS FIS 실험 시작)
+  → Grafana Alert 발동 (Error Rate > 0.5%, Latency P95 임계값 초과)
+  → Discord 알림 수신
+  → Grafana 대시보드에서 이상 시점 확인
+  → Data Link 클릭 → Loki에서 해당 시간대 ERROR 로그 드릴다운
+  → traceId로 특정 요청 전체 흐름 추적
+```
 
 ---
 
-## Steady State 정의
+## 시나리오 실행 순서
 
-인프라 시나리오의 Steady State는 **복구 가능 여부 + RTO(복구 목표 시간)** 를 기준으로 정의한다.
+영향 범위가 작고 격리된 것부터 시작하여 복합 영향 순으로 진행한다.
 
-| 구성요소 | 정상 상태 지표 | RTO 목표 | 복구 방식 |
-| --- | --- | --- | --- |
-| PostgreSQL Primary | `pg_up` = 1, 쿼리 정상 응답 | 5분 이내 | **수동 승격** (Standby → Primary) |
-| Redis Primary | `redis_up` = 1, Sentinel 감지 | 30초 이내 | **자동 페일오버** (Sentinel) |
-| Backend EC2 (ASG) | `up{job="backend"}` = 1 | 3분 이내 | **자동 복구** (ASG) |
-| 2a AZ 전체 | 위 3가지 모두 | 10분 이내 | PostgreSQL 수동 + Redis 자동 |
+| 순서 | 시나리오 | 영향 범위 | Critical Path 영향 구간 | FIS Action |
+|------|---------|----------|----------------------|------------|
+| 1 | Redis Sentinel Primary 다운 | 세션/채팅 | 로그인, 채팅 | `aws:ssm:send-command` |
+| 2 | PostgreSQL Primary EC2 종료 | 서비스 전체 | Critical Path 전 구간 | `aws:ec2:terminate-instances` |
+| 3 | Backend → DB 구간 네트워크 지연 | 서비스 전체 | Critical Path 전 구간 | `aws:network:latency` |
+| 4 | Backend ASG 인스턴스 종료 | 서비스 전체 | Critical Path 전 구간 | `aws:ec2:terminate-instances` |
+| 5 | AZ 격리 (ap-northeast-2a) | 서비스 전체 | Critical Path 전 구간 | `aws:network:disrupt-connectivity` |
+| 6 | RunPod OCR 서버 다운 | OCR 기능 | 정산(영수증 처리) | 수동 (FIS 미지원 외부 서비스) |
 
 ---
 
-## 시나리오 1: PostgreSQL Primary EC2 종료
+## 시나리오 1: Redis Sentinel Primary 다운
 
 ### 가설
 
-PostgreSQL Primary가 종료되더라도 수동 승격 절차를 통해 RTO(5분) 이내에 복구되며,
+Redis Primary 컨테이너가 다운되더라도 Sentinel 자동 페일오버로 60초 이내 복구되며, SLO(Error Rate 99.5%)를 위반하지 않는다.
 
-복구 후 Backend가 새 Primary에 자동 재연결된다.
+### Critical Path 영향 구간
+
+| API | 영향 | 예상 동작 |
+|-----|------|----------|
+| `POST /api/v1/auth/refresh` | 세션 토큰 조회 실패 가능 | 페일오버 완료까지 일시 불가 |
+| `GET /api/v2/meetings/{meetingId}/messages` | 채팅 메시지 조회 실패 가능 | 페일오버 완료까지 일시 중단 |
+| `POST /api/v2/meetings/{meetingId}/read-pointer` | 읽음 처리 실패 가능 | 페일오버 완료까지 일시 중단 |
 
 ### Steady State
 
 | 지표 | 기준 |
-| --- | --- |
-| PostgreSQL 가용성 | `pg_up` = 1 |
-| RTO | < 5분 (수동 승격 완료까지) |
-| Backend Error Rate | 복구 후 < 1% |
-| Backend Latency P95 | 복구 후 < 500ms |
-
-### AWS FIS 실험 구성
-
-```
-Action    : aws:ec2:terminate-instances
-Target    : moyeobab-prod-v2-postgresql-primary (인스턴스 ID 직접 지정)
-Duration  : PT10M
-Stop Condition: Backend Error Rate > 10%
-```
-
-### 수동 승격 절차
-
-```bash
-# 1. Standby EC2에 SSH 접속
-ssh moyeobab-prod-v2-postgresql-standby
-
-# 2. Standby를 Primary로 승격
-docker exec -it postgresql pg_ctl promote -D /var/lib/postgresql/data
-
-# 3. 승격 확인
-docker exec -it postgresql psql -U postgres -c "SELECT pg_is_in_recovery();"
-# → f (false) 이면 Primary 승격 완료
-
-# 4. Backend의 DB 연결 설정 변경 (Parameter Store)
-# /moyeobab/spring/prod/DB_HOST → Standby EC2 IP로 변경
-
-# 5. Backend 컨테이너 재시작 (새 DB_HOST 반영)
-docker restart backend-app
-```
-
-### 검증 항목
-
-- [ ]  Primary 종료 후 Backend에서 DB 연결 오류가 발생하는가
-- [ ]  Grafana `pg_up` 메트릭이 0으로 감지되는가
-- [ ]  Discord Alert가 발송되는가
-- [ ]  수동 승격 완료까지 RTO(5분) 이내인가
-- [ ]  승격 후 Backend가 새 Primary에 자동 재연결되는가
-- [ ]  복구 후 Backend Error Rate가 SLO(1%) 이내로 돌아오는가
-
-### 모니터링 포인트
-
-- Grafana: DB 가용성 패널, Backend Error Rate 패널
-- Loki: `{container="backend-app"} |= "could not connect to server"`
-
-### 주의사항
-
-- **dev 환경에서 먼저 검증 후 prod 진행**
-- 피크 타임(점심/저녁) 외 시간대에 실행
-- 승격 후 기존 Primary EC2 복구 시 **Split-Brain 방지**를 위해 기존 Primary를 Standby로 재구성해야 함
-
----
-
-## 시나리오 2: Redis Primary EC2 종료
-
-### 가설
-
-Redis Primary가 종료되더라도 Sentinel 자동 페일오버로 RTO(30초) 이내에 복구되며, SLO를 위반하지 않는다.
-
-### Steady State
-
-| 지표 | 기준 |
-| --- | --- |
+|------|------|
 | Redis 가용성 | `redis_up` = 1 |
-| RTO | < 30초 (Sentinel 자동 페일오버) |
-| Backend Error Rate | < 1% |
+| RTO | < 60s |
+| Backend Error Rate | < 0.5% |
 | Backend Latency P95 | < 500ms |
 
 ### AWS FIS 실험 구성
 
 ```
-Action    : aws:ec2:terminate-instances
-Target    : moyeobab-prod-v2-redis-primary (인스턴스 ID 직접 지정)
-Duration  : PT5M
-Stop Condition: Backend Error Rate > 10%
+Action        : aws:ssm:send-command
+Target        : moyeobab-prod-v2-redis-primary (10.0.2.20)
+Document      : AWS-RunShellScript
+Command       : docker stop redis-redis-1
+Duration      : PT2M
+Stop Condition: moyeobab-fis-stop-condition (5xx > 5, 1분)
 ```
+
+> 주의: `AWSFIS-Run-Kill-Process`는 Docker 컨테이너 내부 프로세스에 직접 접근 불가. `AWS-RunShellScript`로 `docker stop` 명령 실행.
 
 ### 검증 항목
 
-- [ ]  Sentinel이 Primary 다운을 감지하는가
-- [ ]  Standby(2b)가 새 Primary로 자동 승격되는가
-- [ ]  페일오버 시간이 RTO(30초) 이내인가
-- [ ]  Backend가 새 Primary로 자동 재연결되는가
-- [ ]  세션/채팅 기능이 복구되는가
-- [ ]  Grafana `redis_up` 메트릭이 복구되는가
-- [ ]  Discord Alert가 발송되는가
+- [ ] Sentinel이 Standby를 새 Primary로 자동 승격하는가
+- [ ] RTO가 SLO(60s) 이내인가
+- [ ] Backend Error Rate가 SLO(0.5%) 이내인가
+- [ ] Backend가 새 Primary에 자동 재연결되는가
+- [ ] Grafana `redis_up` 메트릭이 0으로 떨어졌다가 복구되는가
+- [ ] Discord Alert가 발송되는가
 
 ### 모니터링 포인트
 
 - Grafana: Redis 가용성 패널, Backend Error Rate 패널
 - Loki: `{container="backend-app"} |= "RedisConnectionException"`
 
+### 실험 완료 후 복구 절차
+
+```bash
+docker start redis-redis-1
+docker exec redis-sentinel-redis-sentinel-1 redis-cli -p 26379 sentinel slaves mymaster
+```
+
+> 참고: 실험 후 Primary/Standby 역할이 바뀐 상태로 유지됨. 롤백 필요 시 `sentinel failover mymaster` 수동 실행.
+
 ---
 
-## 시나리오 3: AZ 2a 전체 격리 (최악의 시나리오)
+## 시나리오 2: PostgreSQL Primary EC2 종료
 
 ### 가설
 
-2a AZ 전체가 격리되더라도 PostgreSQL 수동 승격 + Redis 자동 페일오버 + ASG 자동 복구로
+PostgreSQL Primary EC2가 종료되더라도 수동 승격 절차를 통해 RTO(5분) 이내에 복구되며, 복구 후 SLO를 위반하지 않는다.
 
-RTO(10분) 이내에 서비스가 복구된다.
+### Critical Path 영향 구간
+
+| API | 영향 | 예상 동작 |
+|-----|------|----------|
+| `GET /api/v1/meetings` | 모임 목록 조회 실패 | 5xx |
+| `GET /api/v1/meetings/{meetingId}/votes/{voteId}/candidates` | 투표 후보 조회 실패 | 5xx |
+| `POST /api/v1/meetings/{meetingId}/votes/{voteId}/submissions` | 투표 제출 실패 | 5xx |
+| `POST /api/v1/meetings/{meetingId}/settlement/ocr` | 정산 트리거 실패 | 5xx |
 
 ### Steady State
 
 | 지표 | 기준 |
-| --- | --- |
-| PostgreSQL 가용성 | `pg_up` = 1 |
-| Redis 가용성 | `redis_up` = 1 |
-| Backend 가용성 | `up{job="backend"}` = 1 |
-| RTO | < 10분 (전체 복구 완료까지) |
-| Backend Error Rate | 복구 후 < 1% |
+|------|------|
+| DB 가용성 | `pg_up` = 1 |
+| RTO | < 5분 (수동 승격 완료까지) |
+| Backend Error Rate | 복구 후 < 0.5% |
+| Backend Latency P95 | 복구 후 < 500ms |
 
 ### AWS FIS 실험 구성
 
 ```
-Action    : aws:ec2:terminate-instances
-Target    : ap-northeast-2a의 prod 인스턴스 전체
-            (필터: AZ=ap-northeast-2a, 태그: Environment=prod)
-Duration  : PT15M
-Stop Condition: 없음 (이 시나리오는 완전 복구 절차 검증이 목적)
-```
-
-> **주의**: 이 시나리오는 Stop Condition 없이 실행하여 실제 장애 복구 절차 전체를 검증한다.
-> 
-> 
-> **반드시 dev 환경에서 먼저 검증 후 prod 진행.**
-> 
-
-### 복구 절차 (순서 중요)
-
-```
-1단계: Redis 자동 페일오버 확인 (목표: 30초)
-  → Sentinel이 2b Standby를 자동 승격하는지 확인
-  → redis-cli -h [sentinel-ip] sentinel masters 로 확인
-
-2단계: PostgreSQL 수동 승격 (목표: 5분)
-  → 시나리오 1의 수동 승격 절차 동일하게 진행
-  → Standby(2b) → Primary 승격
-  → Parameter Store DB_HOST 변경
-
-3단계: Backend ASG 확인 (목표: 3분)
-  → 2a 인스턴스 종료 후 ASG가 2b에 새 인스턴스 생성하는지 확인
-  → ALB Target Group에 새 인스턴스 등록 확인
-
-4단계: 전체 서비스 정상 확인
-  → GET /api/ping 200 응답 확인
-  → GET /api/v1/meetings 정상 응답 확인
+Action        : aws:ec2:terminate-instances
+Target        : moyeobab-prod-v2-postgresql-primary (인스턴스 ID 직접 지정)
+Duration      : PT10M
+Stop Condition: moyeobab-fis-stop-condition (5xx > 5, 1분)
 ```
 
 ### 검증 항목
 
-- [ ]  Redis Sentinel이 2b Standby를 자동 승격하는가 (30초 이내)
-- [ ]  PostgreSQL 수동 승격이 RTO(5분) 이내에 완료되는가
-- [ ]  ASG가 2b에 새 Backend 인스턴스를 자동 생성하는가
-- [ ]  ALB가 2b 인스턴스로만 트래픽을 라우팅하는가
-- [ ]  전체 복구 완료까지 RTO(10분) 이내인가
-- [ ]  복구 후 Critical Path API가 정상 동작하는가
-- [ ]  Discord Alert가 모든 구성요소에 대해 발송되는가
+- [ ] Primary 종료 후 Backend에서 DB 연결 오류(5xx)가 발생하는가
+- [ ] Grafana `pg_up` 메트릭이 0으로 감지되는가
+- [ ] Discord Alert가 발송되는가
+- [ ] 수동 승격 완료까지 RTO(5분) 이내인가
+- [ ] 승격 후 Backend가 새 Primary(Standby EC2)에 자동 재연결되는가
+- [ ] 복구 후 Backend Error Rate가 SLO(0.5%) 이내로 돌아오는가
 
 ### 모니터링 포인트
 
-- Grafana: DB 가용성, Redis 가용성, Backend 가용성, Error Rate 패널 동시 모니터링
+- Grafana: DB 가용성 패널, Backend Error Rate 패널, Latency P95 패널
+- Loki: `{container="backend-app"} |= "could not connect to server"`
+
+### 주의사항
+
+- 자동 페일오버 미설정으로 **수동 승격 필요** (인프라 수동 승격 절차 참고)
+- 피크 타임(점심/저녁) 외 시간대에 실행할 것
+- 승격 후 기존 Primary EC2 복구 시 Split-Brain 방지를 위해 Standby로 재구성 필요
+- 페일오버 중 진행 중인 트랜잭션은 롤백됨
+
+---
+
+## 시나리오 3: Backend → DB 구간 네트워크 지연
+
+### 가설
+
+Backend와 PostgreSQL 사이 네트워크에 지연이 발생하면 Backend Latency P95가 SLO(500ms)를 위반하며, HikariCP 커넥션 대기로 인해 일부 요청이 타임아웃된다.
+
+### 인프라 Fault Injection으로 분류하는 이유
+
+`aws:network:latency`는 EC2 인스턴스의 네트워크 인터페이스(ENI) 레이어에서 패킷 지연을 주입한다. 프로세스나 포트 개입 없이 네트워크 인프라 레이어 자체에 장애를 주입하는 방식이다.
+
+### Critical Path 영향 구간
+
+| API | 영향 | 예상 동작 |
+|-----|------|----------|
+| `GET /api/v1/meetings` | DB 쿼리 지연 | Latency P95 상승 |
+| `POST /api/v1/meetings/{meetingId}/votes/{voteId}/submissions` | DB 쓰기 지연 | Latency P95 상승 또는 타임아웃 |
+| Critical Path 전 구간 | DB 의존 API 전체 지연 | HikariCP 커넥션 대기 시 5xx 가능 |
+
+### Steady State
+
+| 지표 | 기준 |
+|------|------|
+| Backend Latency P95 | < 500ms |
+| Backend Error Rate | < 0.5% |
+| HikariCP pending connections | 0 |
+
+### AWS FIS 실험 구성
+
+```
+Action        : aws:network:latency
+Target        : moyeobab-prod-v2-postgresql-primary (ENI 타겟)
+Sources       : Backend EC2 서브넷 (10.0.0.0/16)
+Latency       : 200ms
+Jitter        : 50ms
+Duration      : PT5M
+Stop Condition: moyeobab-fis-stop-condition (5xx > 5, 1분)
+```
+
+> `aws:network:latency`는 타겟 ENI에 들어오거나 나가는 패킷에 지연을 주입한다. DB EC2를 타겟으로 지정하면 Backend → DB 구간 전체에 영향을 준다.
+
+### 검증 항목
+
+- [ ] Backend Latency P95가 SLO(500ms)를 초과하는가
+- [ ] HikariCP 커넥션 대기(`hikaricp.connections.pending`) 지표가 상승하는가
+- [ ] Grafana Alert가 발동되는가 (Latency P95 임계값 초과)
+- [ ] Discord 알림이 발송되는가
+- [ ] Loki에서 slow query 또는 connection timeout 로그가 확인되는가
+- [ ] 실험 종료 후 Latency P95가 정상으로 복구되는가
+
+### 모니터링 포인트
+
+- Grafana: Backend Latency P95 패널, HikariCP 커넥션 패널
+- Loki: `{container="backend-app"} |= "timeout"`
+
+---
+
+## 시나리오 4: Backend ASG 인스턴스 종료
+
+### 가설
+
+ASG 인스턴스가 종료되더라도 ALB Health Check와 ASG 자동 복구로 SLO를 위반하지 않는다.
+
+### Critical Path 영향 구간
+
+| API | 영향 | 예상 동작 |
+|-----|------|----------|
+| Critical Path 전 구간 | 일부 요청 실패 가능 | ALB가 종료된 인스턴스 제외 후 나머지로 분산 |
+| `POST /api/v1/meetings/{meetingId}/votes/{voteId}/submissions` | 인스턴스 교체 중 실패 가능 | ALB 재라우팅으로 복구 |
+
+### Steady State
+
+| 지표 | 기준 |
+|------|------|
+| Backend 가용성 | `up{job=~"backend\|prod-backend"}` = 1 |
+| Backend Error Rate | < 0.5% |
+| Backend Latency P95 | < 500ms |
+
+### AWS FIS 실험 구성
+
+```
+Action        : aws:ec2:terminate-instances
+Target        : Backend EC2 (태그: Role=backend, 선택 모드: PERCENT(50))
+Duration      : PT5M
+Stop Condition: moyeobab-fis-stop-condition (5xx > 5, 1분)
+```
+
+> `PERCENT(50)`: 전체 인스턴스 중 50%만 종료하여 완전한 서비스 중단 방지
+
+### 검증 항목
+
+- [ ] ALB가 종료된 인스턴스를 즉시 제외하는가
+- [ ] ASG가 새 인스턴스를 자동으로 생성하는가
+- [ ] 새 인스턴스가 ALB Target Group에 정상 등록되는가
+- [ ] Prometheus EC2 태그 기반 서비스 디스커버리가 새 인스턴스를 자동 감지하는가
+- [ ] 인스턴스 교체 중 Backend Error Rate가 SLO(0.5%) 이내인가
+
+### 모니터링 포인트
+
+- Grafana: Backend 가용성 패널, Traffic 패널, Error Rate 패널
 - Loki: `{container="backend-app"} |= "ERROR"`
 
 ### 주의사항
 
-- **이 시나리오는 실제 서비스 중단을 동반하므로 반드시 트래픽이 없는 새벽 시간대에 실행**
-- 2a Primary들 복구 후 Split-Brain 방지를 위해 Standby로 재구성 필요
-- Sentinel 구성(2b)이 살아있어야 Redis 자동 페일오버가 동작함을 사전 확인
+- 인스턴스가 2대 이상인 상태에서 실행할 것
+- 피크 타임 외 시간대에 실행할 것
+
+---
+
+## 시나리오 5: AZ 격리 (ap-northeast-2a)
+
+### 가설
+
+ap-northeast-2a AZ가 격리되더라도 ALB와 ASG의 Multi-AZ 구성으로 나머지 AZ에서 트래픽을 처리하며, SLO를 위반하지 않는다.
+
+### 인프라 Fault Injection으로 분류하는 이유
+
+AZ 격리는 네트워크 인프라 레이어에서 특정 AZ의 인/아웃바운드 트래픽을 차단하는 방식이다. 개별 프로세스나 포트가 아닌 가용 영역 단위의 인프라 장애를 재현한다.
+
+### Critical Path 영향 구간
+
+| API | 영향 | 예상 동작 |
+|-----|------|----------|
+| Critical Path 전 구간 | 2a에 배치된 인스턴스로 향하는 요청 실패 | ALB가 다른 AZ 인스턴스로 재라우팅 |
+
+### Steady State
+
+| 지표 | 기준 |
+|------|------|
+| Backend 가용성 | `up{job=~"backend\|prod-backend"}` = 1 |
+| Backend Error Rate | < 0.5% |
+| Backend Latency P95 | < 500ms |
+
+### AWS FIS 실험 구성
+
+```
+Action        : aws:network:disrupt-connectivity
+Target        : ap-northeast-2a 서브넷 (Backend/Recommend 서브넷)
+Scope         : 인/아웃바운드 전체 차단
+Duration      : PT5M
+Stop Condition: moyeobab-fis-stop-condition (5xx > 5, 1분)
+```
+
+> 실행 전 현재 각 AZ에 인스턴스가 몇 대 분산되어 있는지 확인 필요. 모든 인스턴스가 2a에 몰려있으면 전체 서비스 중단으로 이어질 수 있음.
+
+### 검증 항목
+
+- [ ] 2a 격리 후 ALB가 해당 AZ 인스턴스를 Unhealthy로 처리하는가
+- [ ] 나머지 AZ(2b, 2c) 인스턴스로 트래픽이 자동 재라우팅되는가
+- [ ] Backend Error Rate가 SLO(0.5%) 이내인가
+- [ ] Grafana Alert가 발동되는가
+- [ ] Discord 알림이 발송되는가
+- [ ] 실험 종료 후 2a 인스턴스가 다시 Healthy로 등록되는가
+
+### 모니터링 포인트
+
+- Grafana: Backend 가용성 패널, Traffic 패널 (AZ별 분산 확인)
+- Loki: `{container="backend-app"} |= "ERROR"`
+
+### 주의사항
+
+- **사전 확인 필수**: AZ별 인스턴스 분산 현황 파악 후 실행
+  ```bash
+  aws ec2 describe-instances --filters "Name=tag:Role,Values=backend" \
+    --query "Reservations[*].Instances[*].[InstanceId,Placement.AvailabilityZone]" \
+    --output table
+  ```
+- DB EC2가 격리 대상 AZ에 있을 경우 DB 접근 불가로 이어질 수 있으므로 DB AZ 확인 후 격리 대상 AZ 결정
+- 피크 타임 외 시간대에 실행할 것
+
+---
+
+## 시나리오 6: RunPod OCR 서버 다운
+
+### 가설
+
+OCR 서버가 다운되더라도 Critical Path(투표/모임)에는 영향이 없으며, OCR 요청은 `OCR_FAILED` 상태로 전환된다. OCR SLO(가용성 98%)는 복구 전까지 위반한다.
+
+### Critical Path 영향 구간
+
+| API | 영향 | 예상 동작 |
+|-----|------|----------|
+| `POST /api/v1/meetings/{meetingId}/settlement/ocr` | OCR 처리 실패 | `settlementStatus: OCR_FAILED` |
+| `GET /api/v1/meetings/{meetingId}/settlement/progress` | 진행 상태 오류 반환 | `error` 필드에 실패 사유 |
+| `GET /api/v1/meetings` | 영향 없음 | 정상 |
+| `GET /api/v1/meetings/{meetingId}/votes/{voteId}/candidates` | 영향 없음 | 정상 |
+
+### Steady State
+
+| 지표 | 기준 |
+|------|------|
+| OCR 가용성 | LangSmith 성공률 ≥ 98% |
+| OCR Latency P95 | < 10s |
+| Backend Error Rate | < 0.5% |
+| Backend Latency P95 | < 500ms |
+
+### 장애 주입
+
+RunPod는 AWS 외부 서비스로 FIS 미지원. 콘솔에서 수동 중지.
+
+```
+RunPod 콘솔 → Pod 선택 → Stop
+```
+
+### 검증 항목
+
+- [ ] OCR 요청 실패 시 `settlementStatus: OCR_FAILED`로 상태가 전환되는가
+- [ ] OCR 장애가 모임 조회/투표 API에 영향을 주지 않는가
+- [ ] Backend Error Rate가 SLO(0.5%) 이내인가
+- [ ] LangSmith에서 트레이스가 끊기는 시점이 확인되는가
+- [ ] Discord Alert가 발송되는가
+
+### 모니터링 포인트
+
+- LangSmith: `moyeobab-ocr` 프로젝트 성공률 확인
+- Grafana: Backend Error Rate 패널
+- Loki: `{container="backend-app"} |= "OCR" |= "ERROR"`
+
+### 복구
+
+```
+RunPod 콘솔 → Pod 선택 → Start
+```
