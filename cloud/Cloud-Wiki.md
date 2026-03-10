@@ -169,6 +169,7 @@
 
 - [정상 상태 기준선(Steady State) 정의](./정상-상태-기준선(Steady-State)-정의)
 - [Application Fault Injection 시나리오](./Application-Fault-Injection-시나리오)
+  - [시나리오1:Redis Sentinel 마스터 다운](./1)
 - [Infra Fault Injection 시나리오](./Infra-Fault-Injection-시나리오)
 
 
