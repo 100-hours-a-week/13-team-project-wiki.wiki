@@ -105,6 +105,8 @@ PostgreSQL Primary EC2가 종료되더라도 수동 승격 절차(`pg-failover.s
 | 인스턴스별 복구 시점 | 10.0.1.223 먼저 회복 → 10.0.6.57 직후 회복 (재시작 완료 시점 차이) |
 | Discord Alert | 09:47 수신 확인 (`[CRITICAL] InstanceDown` - prod-postgresql) |
 
+<img width="800" height="500" alt="image" src="https://github.com/user-attachments/assets/063bac57-971d-41cf-add2-0e11d682b6d3" />
+
 ---
 
 ## 8. 검증 항목 체크리스트
