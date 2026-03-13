@@ -171,7 +171,7 @@
 - [Application Fault Injection 시나리오](./Application-Fault-Injection-시나리오)
 - [Infra Fault Injection 시나리오](./Infra-Fault-Injection-시나리오)
     - [Redis Sentinel 마스터 다운](./Redis-Sentinel-마스터-다운-시나리오)
-
+    - [PostgreSQL Primary EC2 종료](./PostgreSQL-Primary-EC2-종료-시나리오)
 
 <!-- ## 서비스/레포
 
