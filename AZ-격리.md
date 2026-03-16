@@ -191,6 +191,8 @@ AZ 수준의 네트워크 격리에서 불필요한 terminate 자체를 막으�
 ## 11. 결론
 
 ap-northeast-2a AZ 격리 시 2b AZ의 Backend(10.0.6.33)가 트래픽을 유지하며 Multi-AZ 구성이 동작함을 확인했다. Redis Sentinel 페일오버도 정상 동작했다.
-그러나 Error Rate 9.61%로 SLO를 대폭 위반했다. 에러의 99%는 FIS 격리 자체가 아니라, 기존 2a AZ의 Backend가 terminate 과정에서 발생한 connection reset이 원인이었다.
-ALB의 health check endpoint(/api/ping)는 DB/Redis를 체크하지 않는 단순한 구조임에도 불구하고, FIS가 인바운드까지 차단하면서 ALB가 응답 자체를 받지 못해 Unhealthy로 판정했다. ALB는 인스턴스 자체 장애와 네트워크 일시 차단을 구분할 수 없다.
-Graceful Shutdown이 적용되지 않아 ASG terminate 신호 시 JVM이 즉시 종료됐고, deregistration delay 중 처리되어야 할 in-flight 요청이 강제 중단되면서 connection reset이 대량 발생했다. Graceful Shutdown을 적용하면 terminate 시 in-flight 요청을 완료한 후 종료되어 connection reset을 방지할 수 있다.
+그러나 Error Rate 9.61%로 SLO를 대폭 위반했다. **에러의 99%는 FIS 격리 자체가 아니라, 기존 2a AZ의 Backend가 terminate 과정에서 발생한 connection reset이 원인**이었다.
+
+ALB의 health check endpoint(/api/ping)는 DB/Redis를 체크하지 않는 단순한 구조임에도 불구하고, FIS가 인바운드까지 차단하면서 **ALB가 응답 자체를 받지 못해 Unhealthy로 판정**했다. ALB는 인스턴스 자체 장애와 네트워크 일시 차단을 구분할 수 없다.
+
+구체적으로, Graceful Shutdown이 적용되지 않아 ASG terminate 신호 시 JVM이 즉시 종료됐고, deregistration delay 중 처리되어야 할 **in-flight 요청이 강제 중단되면서 connection reset이 대량 발생**했다. Graceful Shutdown을 적용하면 terminate 시 in-flight 요청을 완료한 후 종료되어 connection reset을 방지할 수 있다.
