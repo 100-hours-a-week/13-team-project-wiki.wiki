@@ -23,8 +23,8 @@ ASG 인스턴스가 50% 종료되더라도 ALB Health Check와 ASG 자동 복구
 
 | 인스턴스 | IP | 상태 |
 |---------|-----|------|
-| i-08e119d390ecd2f81 | 10.0.1.223 | InService (Healthy) |
-| i-0ce25da493953abf6 | 10.0.6.57 | InService (Healthy) |
+| i-08e119d390ecd2f81 | 10.0.1.xxx | InService (Healthy) |
+| i-0ce25da493953abf6 | 10.0.6.xx | InService (Healthy) |
 
 ### 3-2. k6 배경 트래픽
 
@@ -75,6 +75,8 @@ ASG 인스턴스가 50% 종료되더라도 ALB Health Check와 ASG 자동 복구
 | HikariCP Pending | 0 유지 (DB 커넥션 영향 없음) |
 | Error Rate | Grafana 기준 임계값 미만 (순간적 실패로 1분 지속 미달) |
 
+<img width="700" height="500" alt="스크린샷 2026-03-16 오후 1 39 17" src="https://github.com/user-attachments/assets/49edbe67-a59c-4d6c-a466-188547331357" />
+
 ---
 
 ## 7. 검증 항목 체크리스트
@@ -112,4 +114,4 @@ Backend ASG 인스턴스 50% 종료 시 **ASG 자동 복구, ALB 재라우팅, P
 
 복구 타임라인은 두 단계로 나뉜다. ALB가 종료된 인스턴스를 제외하기까지 **약 2분간 에러(1.04%)가 발생**했고, 이후 1대로 서비스가 유지됐다. ASG가 신규 인스턴스를 생성하고 ALB에 등록하기까지는 **약 8분**이 소요되어 2대 정상 운영으로 완전히 복구됐다.
 
-SLO(Error Rate 0.5%) 위반은 ALB deregistration delay 구간에 집중됐다. terminate는 OS 레벨 강제 종료라 graceful shutdown이 동작하지 않아 이미 죽은 인스턴스에 일부 요청이 도달한 것이 원인이다. **극단적인 인스턴스 장애 시 일부 요청 실패는 현재 구조에서 불가피**하며, ALB Health Check 간격 단축으로 감지 속도를 높이는 것이 현실적인 개선 방향이다.
+SLO(Error Rate 0.5%) 위반은 ALB deregistration delay 구간에 집중됐다. terminate는 OS 레벨 강제 종료라 graceful shutdown이 동작하지 않고, ALB가 감지하기까지 수초~수십초가 소요되어 이미 죽은 인스턴스에 일부 요청이 도달한 것이 원인이다. Health Check 간격을 줄여도 이 감지 지연을 완전히 없앨 수 없어 **극단적인 인스턴스 장애 시 일부 요청 실패는 현재 구조에서 구조적으로 불가피**하다. 이는 현재 인프라의 한계로 수용하며, graceful shutdown이 적용되는 정상 배포·scale-in 시나리오에서는 SLO를 만족할 수 있다.
