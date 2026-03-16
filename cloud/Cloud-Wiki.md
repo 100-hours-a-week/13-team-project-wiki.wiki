@@ -172,7 +172,7 @@
 - [Infra Fault Injection 시나리오](./Infra-Fault-Injection-시나리오)
     - [Redis Sentinel 마스터 다운](./Redis-Sentinel-마스터-다운-시나리오)
     - [PostgreSQL Primary EC2 종료](./PostgreSQL-Primary-EC2-종료-시나리오)
-    - [Backend → PostgreSQL 네트워크 지연 주입](./Backend PostgreSQL 네트워크 지연 주입)
+    - [Backend → PostgreSQL 네트워크 지연 주입](./Backend-네트워크-지연-주입)
 
 <!-- ## 서비스/레포
 
