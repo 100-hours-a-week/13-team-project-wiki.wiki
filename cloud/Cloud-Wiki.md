@@ -174,6 +174,7 @@
     - [PostgreSQL Primary EC2 종료](./PostgreSQL-Primary-EC2-종료-시나리오)
     - [Backend → PostgreSQL 네트워크 지연 주입](./Backend-네트워크-지연-주입)
     - [Backend ASG 인스턴스 50% 종료](./Backend-ASG-인스턴스-50%25-종료)
+    - [ap-northeast-2a AZ 격리](./AZ 격리)
 
 <!-- ## 서비스/레포
 
