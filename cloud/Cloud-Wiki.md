@@ -173,7 +173,7 @@
     - [Redis Sentinel 마스터 다운](./Redis-Sentinel-마스터-다운-시나리오)
     - [PostgreSQL Primary EC2 종료](./PostgreSQL-Primary-EC2-종료-시나리오)
     - [Backend → PostgreSQL 네트워크 지연 주입](./Backend-네트워크-지연-주입)
-    - [Backend ASG 인스턴스 50% 종료](./Backend-ASG-인스턴스-종료)
+    - [Backend ASG 인스턴스 50% 종료](./Backend-ASG-인스턴스-50%25-종료)
 
 <!-- ## 서비스/레포
 
